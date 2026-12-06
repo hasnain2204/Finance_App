@@ -1,9 +1,9 @@
 <div align="center">
-  <img src="docs/assets/banner.svg" alt="PWS Finance Banner" width="100%" />
+  <img src="docs/assets/banner.svg" alt="PFA — Personal Finance App banner" width="100%" />
 
   <br /><br />
 
-  <h1>PWS Finance — Personal Wallet &amp; Spending</h1>
+  <h1>PFA — Personal Finance App</h1>
   <p>
     <strong>An offline-first personal finance, budgeting velocity, and encrypted notes app built for Web PWA and Android, powered by React 19, Dexie/SQLite, Supabase RLS, and Cloudflare Workers.</strong>
   </p>
@@ -40,12 +40,12 @@
     <td align="center" width="20%">
       <strong>Onboarding &amp; Auth</strong><br />
       <sub>Instant Email + Password or Verification Link</sub><br /><br />
-      <img src="docs/screenshots/onboarding.png" alt="PWS Onboarding and Auth" width="220" />
+      <img src="docs/screenshots/onboarding.png" alt="PFA onboarding and authentication" width="220" />
     </td>
     <td align="center" width="20%">
       <strong>Home Dashboard</strong><br />
       <sub>Available Balance &amp; Daily Pace Velocity</sub><br /><br />
-      <img src="docs/screenshots/home-dashboard.png" alt="PWS Home Dashboard" width="220" />
+      <img src="docs/screenshots/home-dashboard.png" alt="PFA Home Dashboard" width="220" />
     </td>
     <td align="center" width="20%">
       <strong>Weekly Curve &amp; Dock</strong><br />
@@ -100,7 +100,7 @@ flowchart LR
 
 ## 🔄 Offline-First Sync Lifecycle
 
-PWS works **100% offline first**. Local expenses, budgets, and categories always commit immediately to device storage, then synchronize deterministically in foreign-key-safe parent-before-child order whenever a cloud account is connected and online:
+PFA works **100% offline first**. Local expenses, budgets, and categories always commit immediately to device storage, then synchronize deterministically in foreign-key-safe parent-before-child order whenever a cloud account is connected and online:
 
 ```mermaid
 sequenceDiagram

@@ -4,6 +4,7 @@ import { StatusMessage } from './StatusMessage';
 import { ConfirmDialog } from './ConfirmDialog';
 import { BackHeader } from './BackHeader';
 import { ThemedSelect } from './ThemedSelect';
+import { translateSystemName, useI18n } from '../../i18n';
 
 export function NamedEntityManager({
   title,
@@ -36,6 +37,7 @@ export function NamedEntityManager({
   defaultLabel,
   onReorder
 }) {
+  const { t } = useI18n();
   const [draggedIndex, setDraggedIndex] = useState(null);
   const [dragOverIndex, setDragOverIndex] = useState(null);
   const touchStartIndexRef = useRef(null);
@@ -127,20 +129,20 @@ export function NamedEntityManager({
         {onSelectDefault ? (
           <div className="account-default-selector-card">
             <label htmlFor={`${nameInputId}-default`} className="account-default-label">
-              {defaultLabel || `Default ${nameLabel}`}
+              {defaultLabel ? t(defaultLabel) : t(`Default ${nameLabel}`)}
             </label>
             <ThemedSelect
               id={`${nameInputId}-default`}
-              label={defaultLabel || `Default ${nameLabel}`}
+              label={defaultLabel ? t(defaultLabel) : t(`Default ${nameLabel}`)}
               value={defaultItemId || items[0]?.id || ''}
               onChange={(e) => onSelectDefault?.(e.target.value)}
-              options={items.map((item) => ({ value: item.id, label: item.name }))}
+              options={items.map((item) => ({ value: item.id, label: translateSystemName(item.id, item.name) }))}
             />
           </div>
         ) : null}
 
         {/* Categories / Payment Methods / Budget Types List with Drag Handle & Click-to-Edit */}
-        <div className="account-category-list" aria-label={listAriaLabel}>
+        <div className="account-category-list" aria-label={t(listAriaLabel)}>
           {items.map((item, index) => {
             const isEditing = selectedId === item.id;
             const isDragging = draggedIndex === index;
@@ -162,8 +164,8 @@ export function NamedEntityManager({
                 <button
                   type="button"
                   className="account-category-drag-handle"
-                  aria-label={`Drag to reorder ${item.name}`}
-                  title="Drag to reorder"
+                  aria-label={t('Drag to reorder {name}', { name: item.name })}
+                  title={t('Drag to reorder')}
                   onTouchStart={() => handleTouchStart(index)}
                   onTouchMove={handleTouchMove}
                   onTouchEnd={handleTouchEnd}
@@ -184,7 +186,7 @@ export function NamedEntityManager({
                       className="account-category-inline-input"
                       value={nameDraft}
                       onChange={onNameDraftChange}
-                      aria-label={nameLabel}
+                      aria-label={t(nameLabel)}
                       autoFocus
                       required
                     />
@@ -194,9 +196,9 @@ export function NamedEntityManager({
                     type="button"
                     className="account-category-name-button"
                     onClick={() => onSelect(item)}
-                    aria-label={`Edit ${item.name}`}
+                    aria-label={t('Edit {name}', { name: item.name })}
                   >
-                    <span className="account-category-name-text">{item.name}</span>
+                    <span className="account-category-name-text">{translateSystemName(item.id, item.name)}</span>
                     <Pencil size={15} className="account-category-pencil-hint" aria-hidden="true" />
                   </button>
                 )}
@@ -206,7 +208,7 @@ export function NamedEntityManager({
                     type="button"
                     className="account-category-remove"
                     onClick={() => onRequestDelete(item)}
-                    aria-label={`Delete ${item.name}`}
+                    aria-label={t('Delete {name}', { name: item.name })}
                   >
                     <Trash2 size={19} />
                   </button>
@@ -231,12 +233,12 @@ export function NamedEntityManager({
             className="account-add-inline-input"
             value={addInput}
             onChange={onAddInputChange}
-            placeholder={addPlaceholder}
-            aria-label={addAriaLabel}
+            placeholder={t(addPlaceholder)}
+            aria-label={t(addAriaLabel)}
             required
           />
           <button type="submit" className="primary-action account-add-inline-btn">
-            Add
+            {t('Add')}
           </button>
         </form>
 
@@ -247,7 +249,7 @@ export function NamedEntityManager({
           onClick={onSave}
           disabled={!selectedId}
         >
-          Save Changes
+          {t('Save Changes')}
         </button>
       </section>
 

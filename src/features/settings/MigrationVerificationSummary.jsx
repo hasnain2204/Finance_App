@@ -1,38 +1,42 @@
 import { formatCurrency, fromPaisa } from '../../lib/finance';
+import { useI18n } from '../../i18n';
 
 export function MigrationVerificationSummary({ report }) {
+  const { t } = useI18n();
   if (!report) return null;
   const amountComparison = (comparison) => (
-    `${formatCurrency(fromPaisa(comparison.source))} source · ` +
-    `${formatCurrency(fromPaisa(comparison.destination))} SQLite · ` +
-    `${comparison.matches ? 'matched' : 'mismatch'}`
+    t('{amount} source · {destination} SQLite · {result}', {
+      amount: formatCurrency(fromPaisa(comparison.source)),
+      destination: formatCurrency(fromPaisa(comparison.destination)),
+      result: t(comparison.matches ? 'matched' : 'mismatch')
+    })
   );
 
   return (
     <section className="panel migration-verification-card" aria-labelledby="migration-verification-title">
       <h2 id="migration-verification-title">
-        {report.verified ? 'Migration verification passed' : 'Migration verification needs review'}
+        {t(report.verified ? 'Migration verification passed' : 'Migration verification needs review')}
       </h2>
-      <p>Imported backup version {report.version}. Amounts are compared in integer paisa.</p>
+      <p>{t('Imported backup version {version}. Amounts are compared in integer paisa.', { version: report.version })}</p>
       <ul>
         {Object.entries(report.counts).map(([collection, comparison]) => (
           <li key={collection}>
-            <strong>{collection}:</strong>{' '}
+            <strong>{t(collection)}:</strong>{' '}
             {comparison.comparable
-              ? `${comparison.source} source · ${comparison.destination} SQLite`
-              : `${comparison.destination} SQLite · not included in this legacy backup`}
+              ? t('{source} source · {destination} SQLite', { source: comparison.source, destination: comparison.destination })
+              : t('{destination} SQLite · not included in this legacy backup', { destination: comparison.destination })}
           </li>
         ))}
       </ul>
-      <p>Expense total: {amountComparison(report.financial.expenseTotalPaisa)}</p>
-      <p>Cumulative budget: {amountComparison(report.financial.cumulativeBudgetTotalPaisa)}</p>
+      <p>{t('Expense total:')} {amountComparison(report.financial.expenseTotalPaisa)}</p>
+      <p>{t('Cumulative budget:')} {amountComparison(report.financial.cumulativeBudgetTotalPaisa)}</p>
       <p>
-        Relationships: {report.references.matched
-          ? `${report.references.sourceCount} resolved and matched`
-          : 'relationship verification failed'} · Stable IDs matched: {report.identities.syncIdsMatched}/{report.identities.sourceRecords}
+        {t('Relationships:')} {report.references.matched
+          ? t('{count} resolved and matched', { count: report.references.sourceCount })
+          : t('relationship verification failed')} · {t('Stable IDs matched:')} {report.identities.syncIdsMatched}/{report.identities.sourceRecords}
       </p>
       {report.skippedIncomeCount ? (
-        <p>{report.skippedIncomeCount} income transaction(s) were skipped according to the existing backup restore rules.</p>
+        <p>{t('{count} income transaction(s) were skipped according to the existing backup restore rules.', { count: report.skippedIncomeCount })}</p>
       ) : null}
       {report.warnings.length ? (
         <ul>{report.warnings.map((warning, index) => <li key={`${index}-${warning}`}>{warning}</li>)}</ul>

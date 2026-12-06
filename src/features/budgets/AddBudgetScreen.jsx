@@ -1,6 +1,12 @@
 import { useMemo } from 'react';
 import { BackHeader, StatusMessage, ThemedDatePicker, ThemedSelect } from '../../components/ui';
 import { budgetCategories } from '../../hooks/useFinanceApp';
+import { translateSystemName, useI18n } from '../../i18n';
+
+const durationDaysOptions = Array.from({ length: 365 }, (_, index) => {
+  const value = String(index + 1);
+  return { value, label: value };
+});
 
 export function AddBudgetScreen({
   budgetFormRef,
@@ -13,12 +19,17 @@ export function AddBudgetScreen({
   onChange,
   onSave
 }) {
+  const { t } = useI18n();
   const options = useMemo(() => {
     if (Array.isArray(budgetTypes) && budgetTypes.length > 0) {
-      return budgetTypes.map((type) => (typeof type === 'object' && type !== null ? type.name : String(type)));
+      return budgetTypes.map((type) => (
+        typeof type === 'object' && type !== null
+          ? translateSystemName(type.id, type.name)
+          : t(String(type))
+      ));
     }
     return budgetCategories;
-  }, [budgetTypes]);
+  }, [budgetTypes, t]);
 
   return (
     <main className="add-transaction-shell add-budget-shell">
@@ -33,7 +44,7 @@ export function AddBudgetScreen({
         <form ref={budgetFormRef} className="budget-form transaction-form" onSubmit={onSave}>
           <div className="form-inline-row">
             <label htmlFor="budget-amount" className="form-inline-label">
-              Amount <span className="required-star" aria-hidden="true">*</span>
+              {t('Amount')} <span className="required-star" aria-hidden="true">*</span>
             </label>
             <div className="form-inline-control">
               <input
@@ -52,12 +63,12 @@ export function AddBudgetScreen({
           </div>
 
           <div className="form-inline-row">
-            <label htmlFor="budget-category" className="form-inline-label">Category</label>
+            <label htmlFor="budget-category" className="form-inline-label">{t('Category')}</label>
             <div className="form-inline-control">
               <ThemedSelect
                 id="budget-category"
                 name="budgetCategory"
-                label="Budget Category"
+                label={t('Budget Category')}
                 value={form.budgetCategory}
                 onChange={onChange}
                 required
@@ -67,12 +78,12 @@ export function AddBudgetScreen({
           </div>
 
           <div className="form-inline-row">
-            <label htmlFor="budget-date" className="form-inline-label">Date</label>
+            <label htmlFor="budget-date" className="form-inline-label">{t('Date')}</label>
             <div className="form-inline-control">
               <ThemedDatePicker
                 id="budget-date"
                 name="date"
-                label="Date"
+                label={t('Date')}
                 value={form.date}
                 onChange={onChange}
                 dateFormat={dateFormat}
@@ -82,88 +93,69 @@ export function AddBudgetScreen({
           </div>
 
           <div className="form-inline-row budget-duration-row">
-            <label className="form-inline-label">Duration</label>
+            <label className="form-inline-label">{t('Duration')}</label>
             <div className="form-inline-control">
-              <div className="budget-duration-toggle-group" role="radiogroup" aria-label="Budget Duration">
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={form.periodType !== 'custom_days'}
-                  className={`budget-duration-toggle-btn ${form.periodType !== 'custom_days' ? 'active' : ''}`}
-                  onClick={() => onChange({ target: { name: 'periodType', value: 'month' } })}
-                >
-                  Full Month
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={form.periodType === 'custom_days'}
-                  className={`budget-duration-toggle-btn ${form.periodType === 'custom_days' ? 'active' : ''}`}
-                  onClick={() => {
-                    onChange({ target: { name: 'periodType', value: 'custom_days' } });
-                    if (!form.durationDays) {
-                      onChange({ target: { name: 'durationDays', value: '30' } });
-                    }
-                  }}
-                >
-                  Custom Days
-                </button>
+              <div className="budget-duration-toggle-group" role="radiogroup" aria-label={t('Budget Duration')}>
+                <label className={`budget-duration-option ${form.periodType !== 'custom_days' ? 'active' : ''}`}>
+                  <input
+                    type="radio"
+                    name="budget-duration"
+                    value="month"
+                    checked={form.periodType !== 'custom_days'}
+                    aria-label={t('Month')}
+                    onChange={() => onChange({ target: { name: 'periodType', value: 'month' } })}
+                  />
+                  <span aria-hidden="true">M</span>
+                </label>
+                <div className={`budget-duration-option budget-duration-days ${form.periodType === 'custom_days' ? 'active' : ''}`}>
+                  <label className="budget-duration-radio">
+                    <input
+                      type="radio"
+                      name="budget-duration"
+                      value="custom_days"
+                      checked={form.periodType === 'custom_days'}
+                      aria-label={t('Days')}
+                      onChange={() => {
+                        onChange({ target: { name: 'periodType', value: 'custom_days' } });
+                        if (!form.durationDays) {
+                          onChange({ target: { name: 'durationDays', value: '30' } });
+                        }
+                      }}
+                    />
+                    <span>{t('Days')}</span>
+                  </label>
+                  <ThemedSelect
+                    id="budget-duration-days"
+                    name="durationDays"
+                    label={t('Budget duration in days')}
+                    value={form.durationDays || '30'}
+                    onChange={onChange}
+                    disabled={form.periodType !== 'custom_days'}
+                    required={form.periodType === 'custom_days'}
+                    options={durationDaysOptions}
+                    className="budget-duration-days-picker"
+                    placeholder="Select days"
+                  />
+                </div>
               </div>
             </div>
           </div>
 
-          {form.periodType === 'custom_days' && (
-            <div className="form-inline-row budget-days-row">
-              <label htmlFor="budget-duration-days" className="form-inline-label">
-                Days <span className="required-star" aria-hidden="true">*</span>
-              </label>
-              <div className="form-inline-control">
-                <div className="budget-days-input-wrapper">
-                  <input
-                    id="budget-duration-days"
-                    name="durationDays"
-                    type="number"
-                    min="1"
-                    max="365"
-                    step="1"
-                    inputMode="numeric"
-                    placeholder="e.g. 15"
-                    value={form.durationDays || ''}
-                    onChange={onChange}
-                    required={form.periodType === 'custom_days'}
-                  />
-                  <div className="budget-days-preset-pills" role="group" aria-label="Quick day presets">
-                    {[7, 14, 30, 60].map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        className={`budget-preset-pill ${Number(form.durationDays) === preset ? 'active' : ''}`}
-                        onClick={() => onChange({ target: { name: 'durationDays', value: String(preset) } })}
-                      >
-                        {preset}d
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
           <div className="form-inline-row">
-            <label htmlFor="budget-description" className="form-inline-label">Description</label>
+            <label htmlFor="budget-description" className="form-inline-label">{t('Description')}</label>
             <div className="form-inline-control">
               <input
                 id="budget-description"
                 name="description"
                 value={form.description}
                 onChange={onChange}
-                placeholder="Description"
+                placeholder={t('Description')}
               />
             </div>
           </div>
 
           <button className="primary-action full transaction-save-button" type="submit">
-            {editingBudgetHistoryId ? 'Save Changes' : 'Save Budget'}
+            {editingBudgetHistoryId ? t('Save Changes') : t('Save Budget')}
           </button>
 
           <StatusMessage type={status.type} message={status.message} />

@@ -3,6 +3,7 @@ import { WalletCards } from 'lucide-react';
 import { EmptyState } from '../../components/ui';
 import { HistoryItem } from '../transactions/HistoryItem';
 import { groupTransactionsByDateBuckets } from '../transactions/TransactionsScreen';
+import { useI18n } from '../../i18n';
 
 export function BudgetScreen({
   budgetHistory = [],
@@ -12,6 +13,7 @@ export function BudgetScreen({
   onOpenAddBudget,
   onOpenTransaction
 }) {
+  const { t } = useI18n();
   const [isExpanded, setIsExpanded] = useState(false);
 
   useEffect(() => {
@@ -39,24 +41,24 @@ export function BudgetScreen({
   return (
     <div className="stacked-blocks budget-view-shell">
       <div className="screen-page-header">
-        <h2 className="screen-page-title">Budget history</h2>
+        <h2 className="screen-page-title">{t('Budget history')}</h2>
       </div>
 
       {dateGroups.length === 0 ? (
         <div className="transaction-empty-card">
-          <EmptyState>No budget history yet.</EmptyState>
+          <EmptyState>{t('No budget history yet.')}</EmptyState>
         </div>
       ) : (
         <div className="transaction-groups">
           {dateGroups.map((group) => (
-            <section key={group.id} className="transaction-date-group" aria-label={group.title}>
+            <section key={group.id} className="transaction-date-group" aria-label={t(group.title)}>
               <div className="transaction-date-group-header">
-                <h3 className="transaction-date-group-title">{group.title}</h3>
+                <h3 className="transaction-date-group-title">{t(group.title)}</h3>
                 <span className="transaction-date-group-badge">
                   {group.items.length}
                 </span>
               </div>
-              <div className="transaction-group-card">
+              <div className="transaction-group-card transactions-list-group-card">
                 {group.items.map((entry) => (
                   <HistoryItem
                     key={`budget-${entry.id}`}
@@ -73,16 +75,16 @@ export function BudgetScreen({
         </div>
       )}
 
-      <div className="floating-action-group" aria-label="Quick actions">
+      <div className="floating-action-group" aria-label={t('Quick actions')}>
         <button
           type="button"
           className={`fab-button ${isExpanded ? 'is-expanded' : ''}`}
           onClick={onOpenAddBudget}
-          aria-label="Add budget"
-          title="Add Budget"
+          aria-label={t('Add budget')}
+          title={t('Add Budget')}
         >
           <WalletCards size={22} strokeWidth={2.4} className="fab-icon" />
-          <span className="fab-label">Add Budget</span>
+          <span className="fab-label">{t('Add Budget')}</span>
         </button>
       </div>
     </div>

@@ -221,6 +221,35 @@ describe('finance utilities', () => {
     });
   });
 
+  it('round trips local Notes data and remains compatible with older finance-only backups', () => {
+    const data = {
+      ...completeBackupData(),
+      notes: [{ id: 'note-1', title: 'Private', body: 'Local note', updatedAt: '2026-10-25T00:00:00.000Z' }],
+      noteRevisions: [{
+        id: 'note-1-rev',
+        noteId: 'note-1',
+        title: 'Earlier',
+        body: 'Earlier text',
+        createdAt: '2026-10-24T00:00:00.000Z'
+      }],
+      noteTemplates: [{ id: 'template-1', name: 'Template' }]
+    };
+    const backup = JSON.parse(buildBackupPayload(data));
+    const restored = parseBackupPayload(JSON.stringify(backup));
+
+    expect(restored.notes).toEqual(data.notes);
+    expect(restored.noteRevisions).toEqual(data.noteRevisions);
+    expect(restored.noteTemplates).toEqual(data.noteTemplates);
+    expect(normalizeBackupData({ version: 4, ...completeBackupData() })).not.toHaveProperty('notes');
+
+    const financeOnlyBackup = JSON.parse(buildBackupPayload(data, { includeNotes: false }));
+    const financeOnlyRestore = parseBackupPayload(JSON.stringify(financeOnlyBackup));
+    expect(financeOnlyBackup).not.toHaveProperty('notes');
+    expect(financeOnlyBackup).not.toHaveProperty('noteRevisions');
+    expect(financeOnlyBackup).not.toHaveProperty('noteTemplates');
+    expect(financeOnlyRestore).not.toHaveProperty('notes');
+  });
+
   it('continues to import complete legacy v3 backups without sync identity fields', () => {
     const restored = normalizeBackupData({
       version: 3,
@@ -514,6 +543,7 @@ describe('finance utilities', () => {
     it('filters transactions accurately by time range preset', () => {
       const ref = new Date('2026-11-15T12:00:00Z');
       expect(filterTransactionsByRange(mockTxs, 'this-month', ref)).toHaveLength(2);
+      expect(filterTransactionsByRange(mockTxs, 'week', ref).map((transaction) => transaction.id)).toEqual([2, 1]);
       expect(filterTransactionsByRange(mockTxs, 'last-month', ref)).toHaveLength(1);
       expect(filterTransactionsByRange(mockTxs, '3-months', ref)).toHaveLength(4);
       expect(filterTransactionsByRange(mockTxs, 'all-time', ref)).toHaveLength(4);

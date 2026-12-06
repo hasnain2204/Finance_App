@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { financeRepository } from '../services/financeRepository';
 import { defaultCategories, defaultPaymentMethods } from '../data/defaultData';
+import { defaultLanguageCode, supportedLanguages } from '../data/languages';
+import { setLanguage } from '../i18n';
 import {
   buildMonthlyBudgetTrend,
   buildMonthlyExpenseTrend,
@@ -22,6 +24,7 @@ import {
   checkAndNotifyBudgetThreshold,
   requestNotificationPermission
 } from '../services/notifications';
+import { notesRepository } from '../services/notesRepository';
 
 export const navItems = ['home', 'transactions', 'analytics', 'budget'];
 export const budgetCategories = ['Salary', 'Freelance', 'Other'];
@@ -229,14 +232,19 @@ export function useFinanceApp(repository = financeRepository) {
         currency: 'PKR',
         lightMode: true,
         dateFormat: 'DD MMM YYYY',
+        language: defaultLanguageCode,
         notificationsEnabled: false,
         ...(appPreferences || {}),
         dateFormat: dateFormatOptions.includes(appPreferences?.dateFormat)
           ? appPreferences.dateFormat
           : 'DD MMM YYYY',
+        language: supportedLanguages.some((language) => language.code === appPreferences?.language)
+          ? appPreferences.language
+          : defaultLanguageCode,
         notificationsEnabled: Boolean(appPreferences?.notificationsEnabled)
       };
       setPreferences(loadedPrefs);
+      setLanguage(loadedPrefs.language);
       setGlobalCurrency(loadedPrefs.currency);
       return true;
     } catch (error) {
@@ -295,6 +303,7 @@ export function useFinanceApp(repository = financeRepository) {
     };
     try {
       await repository.savePreferences(nextPreferences);
+      setLanguage(nextPreferences.language || defaultLanguageCode);
       setPreferences(nextPreferences);
       setPreferenceSaveStatus({ type: 'success', message: 'Preferences saved.' });
     } catch (error) {
@@ -314,6 +323,24 @@ export function useFinanceApp(repository = financeRepository) {
       return { success: true };
     } catch (error) {
       return { success: false, error: 'Could not save currency preference.' };
+    }
+  };
+
+  const handleSaveLanguage = async (languageCode) => {
+    if (!supportedLanguages.some((language) => language.code === languageCode)) {
+      return { success: false, error: 'Unsupported language.' };
+    }
+
+    const nextPreferences = {
+      ...(preferences || { id: 'app', currency: 'PKR', language: defaultLanguageCode }),
+      language: languageCode
+    };
+    try {
+      await repository.savePreferences(nextPreferences);
+      setPreferences(nextPreferences);
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: 'Could not save language preference.' };
     }
   };
 
@@ -1106,9 +1133,9 @@ export function useFinanceApp(repository = financeRepository) {
     }
   };
 
-  const handleExport = async () => {
+  const handleExport = async ({ includeNotes = true } = {}) => {
     try {
-      const payload = await repository.exportBackupPayload();
+      const payload = await repository.exportBackupPayload({ includeNotes });
       const blob = new Blob([payload], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
@@ -1193,7 +1220,7 @@ export function useFinanceApp(repository = financeRepository) {
       setShowRestoreConfirm(true);
       setStatus({ type: 'idle', message: '' });
     } catch (error) {
-      setStatus({ type: 'error', message: 'The selected file is not a valid PWS backup.' });
+      setStatus({ type: 'error', message: 'The selected file is not a valid PFA backup.' });
     } finally {
       setIsPreparingRestore(false);
       event.target.value = '';
@@ -1203,8 +1230,15 @@ export function useFinanceApp(repository = financeRepository) {
   const handleConfirmRestore = async () => {
     if (!restoreCandidate) return;
     const { restoreData, backupText } = restoreCandidate;
+    let previousNotes = null;
+    let notesReplaced = false;
 
     try {
+      if (Array.isArray(restoreData.notes)) {
+        previousNotes = notesRepository.exportBackupData();
+        notesRepository.replaceBackupData(restoreData);
+        notesReplaced = true;
+      }
       const restoreResult = await repository.restoreBackup(restoreData, {
         replaceExisting: true,
         sourceText: backupText
@@ -1219,6 +1253,9 @@ export function useFinanceApp(repository = financeRepository) {
         return;
       }
       const notices = [...restoreData.warnings];
+      if (!Array.isArray(restoreData.notes)) {
+        notices.push('This older backup has no Notes data; existing local Notes were left unchanged.');
+      }
       if (restoreData.skippedIncomeCount) {
         notices.push(`${restoreData.skippedIncomeCount} income transaction(s) were not imported.`);
       }
@@ -1229,6 +1266,13 @@ export function useFinanceApp(repository = financeRepository) {
           : 'Backup restored successfully.'
       });
     } catch (error) {
+      if (notesReplaced && previousNotes) {
+        try {
+          notesRepository.replaceBackupData(previousNotes);
+        } catch (rollbackError) {
+          error.message = `${error.message || 'Restore failed.'} Notes could not be rolled back: ${rollbackError.message || 'storage error'}`;
+        }
+      }
       setMigrationReport(error?.verificationReport || null);
       setStatus({
         type: 'error',
@@ -1413,6 +1457,7 @@ export function useFinanceApp(repository = financeRepository) {
     handleSaveDefaultBudgetType,
     handleDeleteBudgetType,
     handleSaveCurrency,
+    handleSaveLanguage,
     handleSaveAppearance,
     handleSaveDateFormat,
     handleSaveNotifications,

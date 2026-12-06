@@ -1,6 +1,6 @@
 # Architecture
 
-The comprehensive system architecture document for PWS V1 is located at:
+The comprehensive system architecture document for PFA V1 is located at:
 
 👉 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**
 

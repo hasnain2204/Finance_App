@@ -1,5 +1,6 @@
 import { createSyncId, getSyncIdentityReport } from './syncIdentity';
 import { calculateCumulativeBudgetTotal } from '../lib/finance';
+import { supportedLanguages } from '../data/languages';
 import {
   calculateRetryDelayMs,
   getSyncEntityStateId,
@@ -71,7 +72,7 @@ function toWireRecord(collection, row) {
       entry_type: row.entryType ?? null
     };
     case 'preferences': {
-      const hasUiSettings = row.categoryOrder || row.paymentMethodOrder || row.budgetTypes;
+      const hasUiSettings = row.categoryOrder || row.paymentMethodOrder || row.budgetTypes || row.language;
       return {
         currency: row.currency ?? null,
         light_mode: row.lightMode ?? null,
@@ -87,7 +88,8 @@ function toWireRecord(collection, row) {
           ? {
               categoryOrder: row.categoryOrder ?? null,
               paymentMethodOrder: row.paymentMethodOrder ?? null,
-              budgetTypes: row.budgetTypes ?? null
+              budgetTypes: row.budgetTypes ?? null,
+              language: row.language ?? null
             }
           : null
       };
@@ -224,6 +226,7 @@ async function fromWireRecord(database, collection, remote) {
   }
   if (collection === 'preferences') {
     const uiSettings = remote.ui_settings && typeof remote.ui_settings === 'object' ? remote.ui_settings : {};
+    const hasSupportedLanguage = supportedLanguages.some(({ code }) => code === uiSettings.language);
     return {
       id: existing?.id || 'app',
       syncId: remote.sync_id,
@@ -239,7 +242,8 @@ async function fromWireRecord(database, collection, remote) {
       ...(remote.default_budget_type_id ? { defaultBudgetTypeId: remote.default_budget_type_id } : {}),
       ...(Array.isArray(uiSettings.categoryOrder) ? { categoryOrder: uiSettings.categoryOrder } : {}),
       ...(Array.isArray(uiSettings.paymentMethodOrder) ? { paymentMethodOrder: uiSettings.paymentMethodOrder } : {}),
-      ...(Array.isArray(uiSettings.budgetTypes) ? { budgetTypes: uiSettings.budgetTypes } : {})
+      ...(Array.isArray(uiSettings.budgetTypes) ? { budgetTypes: uiSettings.budgetTypes } : {}),
+      ...(hasSupportedLanguage ? { language: uiSettings.language } : {})
     };
   }
   throw new Error(`Unsupported sync collection: ${collection}`);

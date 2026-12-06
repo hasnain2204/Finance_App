@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { exportFinancialReportPdf } from './pdfExport';
 
-const { textMock, saveMock } = vi.hoisted(() => ({
+const { textMock, saveMock, constructorMock, autoTableMock } = vi.hoisted(() => ({
   textMock: vi.fn(),
-  saveMock: vi.fn()
+  saveMock: vi.fn(),
+  constructorMock: vi.fn(),
+  autoTableMock: vi.fn()
 }));
 
 // Mock jsPDF save and constructor
@@ -11,8 +13,8 @@ vi.mock('jspdf', () => {
   const mockDoc = {
     internal: {
       pageSize: {
-        getWidth: () => 595.28,
-        getHeight: () => 841.89
+        getWidth: () => 360,
+        getHeight: () => 640
       },
       getNumberOfPages: () => 1,
       getCurrentPageInfo: () => ({ pageNumber: 1 })
@@ -34,7 +36,8 @@ vi.mock('jspdf', () => {
   };
 
   return {
-    jsPDF: function MockJsPdf() {
+    jsPDF: function MockJsPdf(options) {
+      constructorMock(options);
       return mockDoc;
     }
   };
@@ -43,6 +46,7 @@ vi.mock('jspdf', () => {
 vi.mock('jspdf-autotable', () => {
   return {
     default: vi.fn((doc, options) => {
+      autoTableMock(doc, options);
       if (options?.didDrawPage) {
         options.didDrawPage({});
       }
@@ -54,6 +58,8 @@ describe('exportFinancialReportPdf', () => {
   beforeEach(() => {
     textMock.mockClear();
     saveMock.mockClear();
+    constructorMock.mockClear();
+    autoTableMock.mockClear();
   });
 
   it('generates and saves a financial report PDF without errors', () => {
@@ -75,6 +81,13 @@ describe('exportFinancialReportPdf', () => {
     });
 
     expect(result).toBe(true);
+    expect(constructorMock).toHaveBeenCalledWith({
+      orientation: 'portrait',
+      unit: 'pt',
+      format: [360, 640]
+    });
+    expect(autoTableMock.mock.calls[0][1].head[0]).toHaveLength(2);
+    expect(autoTableMock.mock.calls[1][1].head[0]).toHaveLength(3);
   });
 
   it('formats PDF currency using the active user currency instead of hardcoding PKR', () => {

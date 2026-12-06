@@ -467,7 +467,8 @@ describe('offline-first finance sync queue', () => {
       defaultCategoryId: 'cat-food',
       defaultPaymentMethodId: 'pm-cash',
       dateFormat: 'DD MMM YYYY',
-      notificationsEnabled: true
+      notificationsEnabled: true,
+      language: 'ur'
     });
     const client = makeClient(async (name, args) => {
       if (name === 'pws_sync_pull') return { data: { changes: [], next_cursor: null, has_more: false } };
@@ -482,7 +483,44 @@ describe('offline-first finance sync queue', () => {
       currency: 'USD',
       theme: 'dark',
       default_category_id: 'cat-food',
-      default_payment_method_id: 'pm-cash'
+      default_payment_method_id: 'pm-cash',
+      ui_settings: expect.objectContaining({ language: 'ur' })
+    });
+  });
+
+  it('restores a supported language from remote preference settings', async () => {
+    await bindUser(database);
+    const syncId = '66666666-6666-4666-8666-666666666666';
+    const client = makeClient(async (name) => {
+      if (name === 'pws_sync_pull') return { data: {
+        changes: [{
+          collection: 'preferences',
+          record: {
+            user_id: userA,
+            sync_id: syncId,
+            revision: 1,
+            currency: 'PKR',
+            ui_settings: { language: 'de' },
+            created_at: '2026-12-06T00:00:00Z',
+            updated_at: '2026-12-06T00:00:00Z',
+            deleted_at: null
+          }
+        }],
+        next_cursor: { revision: 1 },
+        has_more: false
+      } };
+      return { data: {} };
+    });
+    const service = createFinanceSyncService({
+      repository: createFinanceRepository(database, vi.fn()),
+      client
+    });
+
+    await service.syncNow(userA);
+
+    expect(await database.preferences.get('app')).toMatchObject({
+      syncId,
+      language: 'de'
     });
   });
 });

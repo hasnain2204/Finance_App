@@ -202,7 +202,14 @@ describe('finance repository', () => {
       paymentMethods: [{ id: 'pm-cash', syncId: paymentMethodSyncId, name: 'Cash' }],
       preferences: [{ id: 'app', syncId: '60000000-0000-4000-8000-000000000001', currency: 'PKR' }]
     });
-    const repository = createFinanceRepository(database, vi.fn());
+    const repository = createFinanceRepository(database, vi.fn(), {
+      exportBackupData: () => ({
+        notes: [{ id: 'note-1', title: 'Local note', body: 'Private', updatedAt: '2026-10-25T00:00:00.000Z' }],
+        noteRevisions: [{ id: 'note-1-1', noteId: 'note-1', title: 'Older', body: 'Private', createdAt: '2026-10-24T00:00:00.000Z' }],
+        noteTemplates: [{ id: 'template-1', name: 'Template' }]
+      }),
+      clearAllLocalData: vi.fn()
+    });
 
     await expect(repository.deleteCategory('cat-food')).resolves.toBe(false);
     expect(database.categories.getRows()).toHaveLength(1);
@@ -225,9 +232,17 @@ describe('finance repository', () => {
         paymentMethodSyncId
       }],
       paymentMethods: [{ id: 'pm-cash', syncId: paymentMethodSyncId }],
-      preferences: [{ id: 'app', syncId: '60000000-0000-4000-8000-000000000001' }]
+      preferences: [{ id: 'app', syncId: '60000000-0000-4000-8000-000000000001' }],
+      notes: [{ id: 'note-1', title: 'Local note', body: 'Private', updatedAt: '2026-10-25T00:00:00.000Z' }],
+      noteRevisions: [{ id: 'note-1-1', noteId: 'note-1', title: 'Older', body: 'Private', createdAt: '2026-10-24T00:00:00.000Z' }],
+      noteTemplates: [{ id: 'template-1', name: 'Template' }]
     });
     expect(backup.exportedAt).toBeTruthy();
+
+    const accountBackup = JSON.parse(await repository.exportBackupPayload({ includeNotes: false }));
+    expect(accountBackup).not.toHaveProperty('notes');
+    expect(accountBackup).not.toHaveProperty('noteRevisions');
+    expect(accountBackup).not.toHaveProperty('noteTemplates');
   });
 
   it('restores a validated v4 backup while preserving stable identities and references', async () => {
@@ -265,5 +280,68 @@ describe('finance repository', () => {
     expect(database.transactions.getRows()).toEqual(backup.transactions);
     expect(database.categories.getRows()[0].syncId).toBe(categorySyncId);
     expect(database.paymentMethods.getRows()[0].syncId).toBe(paymentMethodSyncId);
+  });
+
+  it('pauses account sync and clears queued state without clearing finance rows', async () => {
+    const database = createDatabase({
+      transactions: [{ id: 1, title: 'Keep until cloud clear succeeds' }],
+      syncOutbox: [{
+        id: 'outbox-1', status: 'pending', authUserAtWrite: 'account-a', ownerUserId: 'account-a'
+      }],
+      syncConflicts: [{ id: 'conflict-1', status: 'unresolved', ownerUserId: 'account-a' }],
+      syncEntityState: [{ id: 'transactions:record-1', revision: 3 }],
+      syncMetadata: [
+        { key: 'ownerUserId', value: 'account-a' },
+        { key: 'initialSyncConfirmed', value: true },
+        { key: 'cloudSyncEnabled:account-a', value: true }
+      ]
+    });
+    const repository = createFinanceRepository(database, vi.fn());
+
+    await repository.pauseSyncForAccountClear('account-a');
+
+    expect(database.transactions.getRows()).toEqual([{ id: 1, title: 'Keep until cloud clear succeeds' }]);
+    expect(database.syncOutbox.getRows()).toEqual([]);
+    expect(database.syncConflicts.getRows()).toEqual([]);
+    expect(database.syncEntityState.getRows()).toEqual([]);
+    expect(database.syncMetadata.getRows()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: 'ownerUserId', value: 'account-a' }),
+      expect.objectContaining({ key: 'initialSyncConfirmed', value: false }),
+      expect.objectContaining({ key: 'cloudSyncEnabled:account-a', value: false })
+    ]));
+  });
+
+  it('clears local finance and sync state, disables cloud sync, then reseeds defaults', async () => {
+    const database = createDatabase({
+      transactions: [{ id: 1 }],
+      categories: [{ id: 'custom-category' }],
+      paymentMethods: [{ id: 'custom-method' }],
+      budgets: [{ id: 'budget-2026-10-overall' }],
+      budgetHistory: [{ id: 2 }],
+      preferences: [{ id: 'app', currency: 'PKR' }],
+      syncOutbox: [{ id: 'outbox-1' }],
+      syncConflicts: [{ id: 'conflict-1' }],
+      syncEntityState: [{ id: 'entity-1' }],
+      syncMetadata: [{ key: 'ownerUserId', value: 'account-a' }]
+    });
+    const seed = vi.fn();
+    const localNotes = { clearAllLocalData: vi.fn(), exportBackupData: vi.fn() };
+    const repository = createFinanceRepository(database, seed, localNotes);
+
+    await repository.clearLocalFinanceData('account-a');
+
+    for (const tableName of [
+      'transactions', 'categories', 'paymentMethods', 'budgets', 'budgetHistory',
+      'preferences', 'syncOutbox', 'syncConflicts', 'syncEntityState'
+    ]) {
+      expect(database[tableName].getRows()).toEqual([]);
+    }
+    expect(database.syncMetadata.getRows()).toEqual([expect.objectContaining({
+      key: 'cloudSyncEnabled:account-a',
+      value: false
+    })]);
+    expect(database.transactionModes).toEqual(['rw']);
+    expect(seed).toHaveBeenCalledOnce();
+    expect(localNotes.clearAllLocalData).toHaveBeenCalledOnce();
   });
 });

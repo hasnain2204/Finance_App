@@ -65,7 +65,8 @@ describe('TransactionsScreen search and filtering', () => {
       { id: 2, historyType: 'expense', title: 'Uber Ride', categoryId: 'cat-travel', paymentMethodId: 'pm-card', amount: 1200, date: '2026-12-06' },
       { id: 3, historyType: 'budget', entryType: 'addition', budgetCategory: 'Salary', description: 'Monthly Deposit', amount: 5000000, date: '2026-12-06' }
     ];
-    render(
+    const onOpenTransaction = vi.fn();
+    const { container } = render(
       <TransactionsScreen
         transactionHistory={history}
         categoryMap={{ 'cat-food': { id: 'cat-food', name: 'Food' }, 'cat-travel': { id: 'cat-travel', name: 'Transport' } }}
@@ -73,9 +74,19 @@ describe('TransactionsScreen search and filtering', () => {
         dateFormat="DD MMM YYYY"
         onOpenAddExpense={vi.fn()}
         onOpenBudget={vi.fn()}
-        onOpenTransaction={vi.fn()}
+        onOpenTransaction={onOpenTransaction}
       />
     );
+
+    const filterBar = container.querySelector('.transactions-filter-bar');
+    expect(filterBar.firstElementChild.classList.contains('transactions-filter-row')).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by category' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Transport' }));
+    expect(screen.getByText(/Uber Ride/)).toBeTruthy();
+    expect(screen.queryByText(/Morning Coffee/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by category' }));
+    fireEvent.click(screen.getByRole('option', { name: 'All categories' }));
 
     const searchInput = screen.getByRole('searchbox', { name: /Search transactions/i });
     fireEvent.change(searchInput, { target: { value: 'Coffee' } });
@@ -83,9 +94,13 @@ describe('TransactionsScreen search and filtering', () => {
     expect(screen.queryByText(/Uber Ride/)).toBeNull();
 
     fireEvent.change(searchInput, { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Budgets' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Budg' }));
     expect(screen.getByText('Salary')).toBeTruthy();
     expect(screen.queryByText(/Morning Coffee/)).toBeNull();
     expect(screen.queryByText('Transaction history')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View Morning Coffee transaction' }));
+    expect(onOpenTransaction).toHaveBeenCalledWith(history[0]);
   });
 });

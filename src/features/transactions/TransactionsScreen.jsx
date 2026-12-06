@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Plus, Search, WalletCards, X } from 'lucide-react';
-import { EmptyState } from '../../components/ui';
+import { EmptyState, ThemedSelect } from '../../components/ui';
 import { HistoryItem } from './HistoryItem';
 import { getLocalDateString } from '../../lib/finance';
+import { translateSystemName, useI18n } from '../../i18n';
 
 export function groupTransactionsByDateBuckets(items, now = new Date()) {
   const buckets = {
@@ -64,6 +65,7 @@ export function TransactionsScreen({
   onOpenBudget,
   onOpenTransaction
 }) {
+  const { t } = useI18n();
   const [isExpanded, setIsExpanded] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -94,7 +96,7 @@ export function TransactionsScreen({
       }
     }
     return [...ids]
-      .map((id) => ({ id, name: categoryMap[id]?.name || 'Other' }))
+      .map((id) => ({ id, name: translateSystemName(id, categoryMap[id]?.name || 'Other') }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [transactionHistory, categoryMap]);
 
@@ -134,34 +136,13 @@ export function TransactionsScreen({
   return (
     <div className="stacked-blocks transactions-view-shell">
       {transactionHistory.length > 0 ? (
-        <section className="transactions-filter-bar" aria-label="Search and filter transactions">
-          <div className="transactions-search-box">
-            <Search size={16} className="transactions-search-icon" aria-hidden="true" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Search title, category, method…"
-              aria-label="Search transactions"
-            />
-            {searchQuery ? (
-              <button
-                type="button"
-                className="transactions-search-clear"
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-              >
-                <X size={14} />
-              </button>
-            ) : null}
-          </div>
-
+        <section className="transactions-filter-bar" aria-label={t('Search and filter transactions')}>
           <div className="transactions-filter-row">
-            <div className="transactions-type-pills" role="group" aria-label="Filter by entry type">
+            <div className="transactions-type-pills" role="group" aria-label={t('Filter by entry type')}>
               {[
-                { key: 'all', label: 'All' },
-                { key: 'expense', label: 'Expenses' },
-                { key: 'budget', label: 'Budgets' }
+                { key: 'all', label: t('All') },
+                { key: 'expense', label: t('Exp') },
+                { key: 'budget', label: t('Budg') }
               ].map((pill) => (
                 <button
                   key={pill.key}
@@ -178,17 +159,38 @@ export function TransactionsScreen({
             </div>
 
             {availableCategories.length > 0 && typeFilter !== 'budget' ? (
-              <select
+              <ThemedSelect
                 className="transactions-category-select"
+                label={t('Filter by category')}
+                ariaLabel={t('Filter by category')}
                 value={categoryFilter}
                 onChange={(event) => setCategoryFilter(event.target.value)}
-                aria-label="Filter by category"
+                options={[
+                  { value: 'all', label: t('All categories') },
+                  ...availableCategories.map((cat) => ({ value: cat.id, label: cat.name }))
+                ]}
+              />
+            ) : null}
+          </div>
+
+          <div className="transactions-search-box">
+            <Search size={16} className="transactions-search-icon" aria-hidden="true" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder={t('Search title, category, method…')}
+              aria-label={t('Search transactions')}
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                className="transactions-search-clear"
+                onClick={() => setSearchQuery('')}
+                aria-label={t('Clear search')}
               >
-                <option value="all">All categories</option>
-                {availableCategories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>{cat.name}</option>
-                ))}
-              </select>
+                <X size={14} />
+              </button>
             ) : null}
           </div>
         </section>
@@ -199,7 +201,7 @@ export function TransactionsScreen({
           <EmptyState>
             {hasActiveFilters ? (
               <div className="transactions-empty-filtered">
-                <span>No transactions match your filters.</span>
+                <span>{t('No transactions match your filters.')}</span>
                 <button
                   type="button"
                   className="link-button"
@@ -209,25 +211,25 @@ export function TransactionsScreen({
                     setCategoryFilter('all');
                   }}
                 >
-                  Clear filters
+                  {t('Clear filters')}
                 </button>
               </div>
             ) : (
-              'No transactions yet.'
+              t('No transactions yet.')
             )}
           </EmptyState>
         </div>
       ) : (
         <div className="transaction-groups">
           {dateGroups.map((group) => (
-            <section key={group.id} className="transaction-date-group" aria-label={group.title}>
+            <section key={group.id} className="transaction-date-group" aria-label={t(group.title)}>
               <div className="transaction-date-group-header">
-                <h3 className="transaction-date-group-title">{group.title}</h3>
+                <h3 className="transaction-date-group-title">{t(group.title)}</h3>
                 <span className="transaction-date-group-badge">
                   {group.items.length}
                 </span>
               </div>
-              <div className="transaction-group-card">
+              <div className="transaction-group-card transactions-list-group-card">
                 {group.items.map((entry) => (
                   <HistoryItem
                     key={`${entry.historyType}-${entry.id}`}
@@ -244,27 +246,27 @@ export function TransactionsScreen({
         </div>
       )}
 
-      <div className="floating-action-group" aria-label="Quick actions">
+      <div className="floating-action-group" aria-label={t('Quick actions')}>
         <button
           type="button"
           className={`fab-button ${isExpanded ? 'is-expanded' : ''}`}
           onClick={onOpenAddExpense}
-          aria-label="Add expense"
-          title="Add Expense"
+          aria-label={t('Add expense')}
+          title={t('Add Expense')}
         >
           <Plus size={22} strokeWidth={2.4} className="fab-icon" />
-          <span className="fab-label">Add Expense</span>
+          <span className="fab-label">{t('Add Expense')}</span>
         </button>
 
         <button
           type="button"
           className={`fab-button fab-budget-button ${isExpanded ? 'is-expanded' : ''}`}
           onClick={onOpenBudget}
-          aria-label="Add to budget"
-          title="Add Budget"
+          aria-label={t('Add to budget')}
+          title={t('Add Budget')}
         >
           <WalletCards size={20} strokeWidth={2.2} className="fab-icon" />
-          <span className="fab-label">Add Budget</span>
+          <span className="fab-label">{t('Add Budget')}</span>
         </button>
       </div>
     </div>

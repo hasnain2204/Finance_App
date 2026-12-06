@@ -51,10 +51,15 @@ describe('AddBudgetScreen', () => {
     expect(submitBtn.textContent).toBe('Save Budget');
   });
 
-  it('handles duration toggle and custom days preset pills', () => {
-    const handleChange = vi.fn();
+  it('selects month or days and uses the themed scrollable day picker', () => {
+    let selectedDaysValue;
+    const handleChange = vi.fn((event) => {
+      if (event.target.name === 'durationDays') {
+        selectedDaysValue = event.target.value;
+      }
+    });
 
-    const { getByText, rerender, container } = render(
+    const { getByRole, getAllByRole, rerender } = render(
       <AddBudgetScreen
         budgetFormRef={{ current: null }}
         editingBudgetHistoryId={null}
@@ -68,13 +73,13 @@ describe('AddBudgetScreen', () => {
       />
     );
 
-    const fullMonthBtn = getByText('Full Month');
-    const customDaysBtn = getByText('Custom Days');
-    expect(fullMonthBtn.getAttribute('aria-checked')).toBe('true');
-    expect(customDaysBtn.getAttribute('aria-checked')).toBe('false');
+    const monthRadio = getByRole('radio', { name: 'Month' });
+    const daysRadio = getByRole('radio', { name: 'Days' });
+    expect(monthRadio.checked).toBe(true);
+    expect(daysRadio.checked).toBe(false);
+    expect(monthRadio.closest('label').textContent.trim()).toBe('M');
 
-    // Click Custom Days
-    fireEvent.click(customDaysBtn);
+    fireEvent.click(daysRadio);
     expect(handleChange).toHaveBeenCalledWith(
       expect.objectContaining({ target: { name: 'periodType', value: 'custom_days' } })
     );
@@ -94,16 +99,12 @@ describe('AddBudgetScreen', () => {
       />
     );
 
-    const daysInput = container.querySelector('#budget-duration-days');
-    expect(daysInput).not.toBeNull();
-    expect(daysInput.value).toBe('15');
-
-    // Click preset pill 7d
-    const pill7d = getByText('7d');
-    fireEvent.click(pill7d);
-    expect(handleChange).toHaveBeenCalledWith(
-      expect.objectContaining({ target: { name: 'durationDays', value: '7' } })
-    );
+    const daysPicker = getByRole('button', { name: '15' });
+    fireEvent.click(daysPicker);
+    expect(getByRole('dialog', { name: 'Budget duration in days' })).toBeTruthy();
+    expect(getAllByRole('option')).toHaveLength(365);
+    fireEvent.click(getByRole('option', { name: '7' }));
+    expect(selectedDaysValue).toBe('7');
   });
 
   it('renders Edit Budget title and Save Changes button when editing', () => {

@@ -30,12 +30,12 @@ export function exportFinancialReportPdf({
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'pt',
-    format: 'a4'
+    format: [360, 640]
   });
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 36;
+  const margin = 24;
   const contentWidth = pageWidth - margin * 2;
 
   const totalExpense = calculateExpenseTotal(transactions);
@@ -53,81 +53,65 @@ export function exportFinancialReportPdf({
   });
 
   // --- 1. Header Section ---
-  doc.setFillColor(23, 99, 79); // PWS Brand Primary (#17634F)
+  doc.setFillColor(23, 99, 79); // PFA brand primary (#17634F)
   doc.rect(margin, margin, contentWidth, 5, 'F');
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(20);
+  doc.setFontSize(16);
   doc.setTextColor(30, 41, 59); // Slate-800
-  doc.text('Personal Financial Statement', margin, margin + 28);
+  doc.text('Personal Financial Statement', margin, margin + 22, { maxWidth: contentWidth });
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
+  doc.setFontSize(8);
   doc.setTextColor(100, 116, 139); // Slate-500
-  doc.text('PWS — Personal Wallet & Spending', margin, margin + 42);
+  doc.text('PFA — Personal Finance App', margin, margin + 36);
 
-  // Top right metadata
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
+  doc.setFontSize(8);
   doc.setTextColor(30, 41, 59);
-  doc.text(`Account: ${userName}`, pageWidth - margin, margin + 28, { align: 'right' });
+  doc.text(`Account: ${userName}`, margin, margin + 51, { maxWidth: contentWidth });
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
+  doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
-  doc.text(`Generated: ${currentDate}`, pageWidth - margin, margin + 42, { align: 'right' });
+  doc.text(`Generated: ${currentDate}`, margin, margin + 64);
 
   // Divider
   doc.setDrawColor(226, 232, 240); // Slate-200
   doc.setLineWidth(1);
-  doc.line(margin, margin + 54, pageWidth - margin, margin + 54);
+  doc.line(margin, margin + 74, pageWidth - margin, margin + 74);
 
   // --- 2. KPI / Summary Cards ---
-  const cardY = margin + 66;
-  const cardWidth = (contentWidth - 16) / 3;
-  const cardHeight = 52;
-
-  // Box 1: Total Expenses
-  doc.setFillColor(248, 250, 252); // Slate-50
-  doc.roundedRect(margin, cardY, cardWidth, cardHeight, 4, 4, 'F');
-  doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139);
-  doc.text('TOTAL EXPENSES', margin + 10, cardY + 16);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  doc.setTextColor(220, 38, 38); // Red (#DC2626)
-  doc.text(formatPdfCurrency(totalExpense, activeCurrency), margin + 10, cardY + 36);
-
-  // Box 2: Total Budget
-  const box2X = margin + cardWidth + 8;
-  doc.setFillColor(248, 250, 252);
-  doc.roundedRect(box2X, cardY, cardWidth, cardHeight, 4, 4, 'F');
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139);
-  doc.text('OVERALL BUDGET', box2X + 10, cardY + 16);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  doc.setTextColor(30, 41, 59);
-  doc.text(overallBudget === null ? 'Not Set' : formatPdfCurrency(overallBudget, activeCurrency), box2X + 10, cardY + 36);
-
-  // Box 3: Available Balance
-  const box3X = box2X + cardWidth + 8;
-  doc.setFillColor(248, 250, 252);
-  doc.roundedRect(box3X, cardY, cardWidth, cardHeight, 4, 4, 'F');
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139);
-  doc.text('AVAILABLE BALANCE', box3X + 10, cardY + 16);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  if (availableBalance === null) {
+  const cardY = margin + 84;
+  const cardHeight = 38;
+  const cardGap = 6;
+  const drawSummaryCard = (index, label, value, color) => {
+    const y = cardY + index * (cardHeight + cardGap);
+    doc.setFillColor(248, 250, 252);
+    doc.roundedRect(margin, y, contentWidth, cardHeight, 4, 4, 'F');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
     doc.setTextColor(100, 116, 139);
-    doc.text('—', box3X + 10, cardY + 36);
-  } else {
-    doc.setTextColor(availableBalance < 0 ? 220 : 5, availableBalance < 0 ? 38 : 150, availableBalance < 0 ? 38 : 105);
-    doc.text(formatPdfCurrency(availableBalance, activeCurrency), box3X + 10, cardY + 36);
-  }
+    doc.text(label, margin + 10, y + 13);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(...color);
+    doc.text(value, margin + 10, y + 29, { maxWidth: contentWidth - 20 });
+  };
+
+  drawSummaryCard(0, 'TOTAL EXPENSES', formatPdfCurrency(totalExpense, activeCurrency), [220, 38, 38]);
+  drawSummaryCard(
+    1,
+    'OVERALL BUDGET',
+    overallBudget === null ? 'Not Set' : formatPdfCurrency(overallBudget, activeCurrency),
+    [30, 41, 59]
+  );
+  drawSummaryCard(
+    2,
+    'AVAILABLE BALANCE',
+    availableBalance === null ? '—' : formatPdfCurrency(availableBalance, activeCurrency),
+    availableBalance === null ? [100, 116, 139] : availableBalance < 0 ? [220, 38, 38] : [5, 150, 105]
+  );
 
   // --- 3. Category Breakdown Table ---
   const categorySummary = {};
@@ -145,15 +129,15 @@ export function exportFinancialReportPdf({
     .map(([catId, data]) => {
       const name = categoryMap[catId]?.name || 'Other';
       const percent = totalExpense > 0 ? ((data.amount / totalExpense) * 100).toFixed(1) + '%' : '0%';
-      return [name, String(data.count), formatPdfCurrency(data.amount, activeCurrency), percent];
+      return {
+        amount: data.amount,
+        row: [`${name}\n${data.count} transactions · ${percent}`, formatPdfCurrency(data.amount, activeCurrency)]
+      };
     })
-    .sort((a, b) => {
-      const numA = Number(a[2].replace(/[^0-9.-]+/g, '')) || 0;
-      const numB = Number(b[2].replace(/[^0-9.-]+/g, '')) || 0;
-      return numB - numA;
-    });
+    .sort((a, b) => b.amount - a.amount)
+    .map(({ row }) => row);
 
-  let currentY = cardY + cardHeight + 20;
+  let currentY = cardY + 3 * cardHeight + 2 * cardGap + 20;
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
@@ -163,8 +147,8 @@ export function exportFinancialReportPdf({
   autoTable(doc, {
     startY: currentY + 6,
     margin: { left: margin, right: margin },
-    head: [['Category', 'Transactions', 'Amount', '% of Total']],
-    body: categoryRows.length ? categoryRows : [['No categories', '0', formatPdfCurrency(0, activeCurrency), '0%']],
+    head: [['Category / Share', 'Amount']],
+    body: categoryRows.length ? categoryRows : [['No categories', formatPdfCurrency(0, activeCurrency)]],
     theme: 'grid',
     styles: {
       fontSize: 8.5,
@@ -179,10 +163,8 @@ export function exportFinancialReportPdf({
       fontStyle: 'bold'
     },
     columnStyles: {
-      0: { cellWidth: 'auto' },
-      1: { halign: 'center', cellWidth: 80 },
-      2: { halign: 'right', cellWidth: 100 },
-      3: { halign: 'right', cellWidth: 70 }
+      0: { cellWidth: contentWidth - 100 },
+      1: { halign: 'right', cellWidth: 100, fontStyle: 'bold' }
     }
   });
 
@@ -193,9 +175,7 @@ export function exportFinancialReportPdf({
 
   const transactionRows = sortedTransactions.map((tx) => [
     formatDate(tx.date, dateFormat),
-    tx.title || 'Expense',
-    categoryMap[tx.categoryId]?.name || 'Other',
-    paymentMap[tx.paymentMethodId]?.name || 'Cash',
+    `${tx.title || 'Expense'}\n${categoryMap[tx.categoryId]?.name || 'Other'} · ${paymentMap[tx.paymentMethodId]?.name || 'Cash'}`,
     formatPdfCurrency(tx.amount, activeCurrency)
   ]);
 
@@ -209,12 +189,14 @@ export function exportFinancialReportPdf({
   autoTable(doc, {
     startY: afterCategoryY + 6,
     margin: { left: margin, right: margin, bottom: 40 },
-    head: [['Date', 'Description', 'Category', 'Payment Method', 'Amount']],
-    body: transactionRows.length ? transactionRows : [['—', 'No transactions recorded', '—', '—', formatPdfCurrency(0, activeCurrency)]],
+    head: [['Date', 'Transaction / Method', 'Amount']],
+    body: transactionRows.length
+      ? transactionRows
+      : [['—', 'No transactions recorded', formatPdfCurrency(0, activeCurrency)]],
     theme: 'striped',
     styles: {
       fontSize: 8,
-      cellPadding: 4.5,
+      cellPadding: 5,
       textColor: [51, 65, 85]
     },
     headStyles: {
@@ -226,11 +208,9 @@ export function exportFinancialReportPdf({
       fillColor: [248, 250, 252]
     },
     columnStyles: {
-      0: { cellWidth: 75 },
-      1: { cellWidth: 'auto' },
-      2: { cellWidth: 85 },
-      3: { cellWidth: 85 },
-      4: { halign: 'right', cellWidth: 85, fontStyle: 'bold' }
+      0: { cellWidth: 48 },
+      1: { cellWidth: contentWidth - 48 - 90 },
+      2: { halign: 'right', cellWidth: 90, fontStyle: 'bold' }
     },
     didDrawPage: (data) => {
       // --- 5. Footer on every page ---
@@ -241,7 +221,7 @@ export function exportFinancialReportPdf({
       doc.setFontSize(8);
       doc.setTextColor(148, 163, 184); // Slate-400
       doc.text(
-        'PWS Personal Wallet & Spending • Confidential Statement',
+        'PFA · Confidential',
         margin,
         pageHeight - 16
       );

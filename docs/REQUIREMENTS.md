@@ -1,14 +1,14 @@
 # Requirements
 
 ## Product summary
-PWS V1 is a personal finance and expense-tracking PWA for Pakistan, designed for local-first mobile usage.
+PFA V1 is a personal finance and expense-tracking app for Pakistan, designed for local-first mobile usage.
 
 ## Core product constraints
 - Currency: PKR
 - Light mode only
 - Local-first storage using IndexedDB via Dexie.js
 - React + JavaScript + Vite
-- PWA first; Android packaging with Capacitor is a later phase
+- PFA first; Android packaging with Capacitor is a later phase
 - Cloud sync is future phase only
 - Search and Filter are excluded from V1
 - The approved Finance App MVP section is the design source of truth
@@ -31,7 +31,7 @@ PWS V1 is a personal finance and expense-tracking PWA for Pakistan, designed for
 - Backup/restore flows
 - Preferences and support screens
 - Responsive mobile-first behavior
-- Offline/PWA-friendly behavior for installed app usage
+- PFA-friendly behavior for installed app usage
 
 ## Explicit exclusions
 - Search and filter
@@ -43,10 +43,6 @@ PWS V1 is a personal finance and expense-tracking PWA for Pakistan, designed for
 - AI financial advice
 - Unapproved advanced reporting
 - Unnecessary backend infrastructure
-
-## Major unresolved items
-- Final screen inventory and actual Figma review are currently blocked by access restrictions.
-- Some product decisions must be confirmed by the user before feature-level implementation.
 
 ## Expense-only scope
 - Income entry, income categories, and income history are excluded.

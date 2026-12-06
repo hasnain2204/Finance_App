@@ -113,7 +113,7 @@ export function createSecurityRepository(storage) {
       await NativeBiometric.verifyIdentity({
         title: 'Enable biometric unlock',
         subtitle: 'Confirm your identity to enable this feature',
-        reason: 'Enable biometric unlock for PWS'
+        reason: 'Enable biometric unlock for PFA'
       });
       return this.saveSettings({ biometricEnabled: true });
     },
@@ -123,9 +123,9 @@ export function createSecurityRepository(storage) {
       const result = await NativeBiometric.isAvailable();
       if (!result.isAvailable || !result.strongBiometryIsAvailable) return false;
       await NativeBiometric.verifyIdentity({
-        title: 'Unlock PWS',
+        title: 'Unlock PFA',
         subtitle: 'Authenticate to continue',
-        reason: 'Unlock PWS'
+        reason: 'Unlock PFA'
       });
       return true;
     }

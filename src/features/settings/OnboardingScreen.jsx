@@ -2,6 +2,7 @@ import { ShieldCheck, WalletCards } from 'lucide-react';
 import { useState } from 'react';
 import { StatusMessage } from '../../components/ui';
 import { enableCloudSyncForAccount } from '../../services/useSupabaseAuth';
+import { useI18n } from '../../i18n';
 
 export function OnboardingScreen({
   onboardingName,
@@ -11,7 +12,8 @@ export function OnboardingScreen({
   sync,
   onContinue
 }) {
-  const [authTab, setAuthTab] = useState('link');
+  const { t } = useI18n();
+  const [authTab, setAuthTab] = useState('verify');
   const [passwordMode, setPasswordMode] = useState('sign-up');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -46,46 +48,42 @@ export function OnboardingScreen({
       <section className="onboarding-content">
         <div className="onboarding-hero">
           <span className="onboarding-icon"><WalletCards size={100} strokeWidth={1.75} /></span>
-          <h1>Welcome to PWS</h1>
-          <p>Manage your money here!</p>
+          <h1>{t('Welcome')}</h1>
+          <p>{t('Personal Finance Management and Record App')}</p>
         </div>
 
         <section className="onboarding-form">
-          <h3>
-            Basic setup
-            <p className="onboarding-helper">Start now and make it yours!</p>
-          </h3>
+          <h3>{t('Basic setup')}</h3>
 
-          <label htmlFor="onboarding-name">Your name</label>
+          <label htmlFor="onboarding-name">{t('Your name')}</label>
           <input
             id="onboarding-name"
             value={onboardingName}
             onChange={(event) => setOnboardingName(event.target.value)}
-            placeholder="Name (optional)"
+            placeholder={t('Name (optional)')}
             autoComplete="name"
           />
 
           <div className="onboarding-email-section">
             <div>
-              <strong>Email verification <span>Optional</span></strong>
-              <p>Verify a Gmail or other email address to connect an account. Your finance data stays on this device unless you enable cloud sync.</p>
+              <strong>{t('Verify Email')}</strong>
             </div>
             {connectedEmail ? (
               <p className="onboarding-email-verified" role="status">
                 <ShieldCheck size={18} aria-hidden="true" />
-                {auth.user.email_confirmed_at ? 'Verified' : 'Account connected'}: {connectedEmail}
+                {auth.user.email_confirmed_at ? t('Verified') : t('Account connected')}: {connectedEmail}
               </p>
             ) : (
               <div className="onboarding-auth-stack">
-                <div className="onboarding-auth-tabs" role="tablist" aria-label="Account connection method">
+                <div className="onboarding-auth-tabs" role="tablist" aria-label={t('Account connection method')}>
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={authTab === 'link'}
-                    className={`onboarding-auth-tab ${authTab === 'link' ? 'active' : ''}`}
-                    onClick={() => setAuthTab('link')}
+                    aria-selected={authTab === 'verify'}
+                    className={`onboarding-auth-tab ${authTab === 'verify' ? 'active' : ''}`}
+                    onClick={() => setAuthTab('verify')}
                   >
-                    Verification link
+                    {t('Verify')}
                   </button>
                   <button
                     type="button"
@@ -94,18 +92,18 @@ export function OnboardingScreen({
                     className={`onboarding-auth-tab ${authTab === 'password' ? 'active' : ''}`}
                     onClick={() => setAuthTab('password')}
                   >
-                    Email &amp; Password
+                    {t('Sign')}
                   </button>
                 </div>
 
-                {authTab === 'link' ? (
+                {authTab === 'verify' ? (
                   <form className="onboarding-email-form" onSubmit={handleSendVerificationLink}>
-                    <label htmlFor="onboarding-email">Email address</label>
                     <input
                       id="onboarding-email"
                       name="email"
                       type="email"
                       autoComplete="email"
+                      aria-label={t('Email address')}
                       placeholder="you@gmail.com"
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
@@ -116,30 +114,34 @@ export function OnboardingScreen({
                       className="secondary-button"
                       disabled={!auth?.isConfigured || auth.actionLoading}
                     >
-                      {auth?.actionLoading ? 'Sending link…' : 'Send verification link'}
+                      {!auth?.isConfigured
+                        ? t('Email verification unavailable')
+                        : auth.actionLoading
+                          ? t('Sending link…')
+                          : t('Verify')}
                     </button>
                   </form>
                 ) : (
                   <form className="onboarding-email-form" onSubmit={handlePasswordAuth}>
-                    <label htmlFor="onboarding-email">Email address</label>
                     <input
                       id="onboarding-email"
                       name="email"
                       type="email"
                       autoComplete="email"
+                      aria-label={t('Email address')}
                       placeholder="you@gmail.com"
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
                       required
                     />
-                    <label htmlFor="onboarding-password">Password</label>
                     <input
                       id="onboarding-password"
                       name="password"
                       type="password"
                       minLength={6}
                       autoComplete={passwordMode === 'sign-up' ? 'new-password' : 'current-password'}
-                      placeholder="At least 6 characters"
+                      aria-label={t('Password')}
+                      placeholder={t('Password')}
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
                       required
@@ -150,8 +152,8 @@ export function OnboardingScreen({
                       disabled={!auth?.isConfigured || auth.actionLoading}
                     >
                       {auth?.actionLoading
-                        ? (passwordMode === 'sign-up' ? 'Creating account…' : 'Signing in…')
-                        : (passwordMode === 'sign-up' ? 'Create account' : 'Sign in')}
+                        ? (passwordMode === 'sign-up' ? t('Creating account…') : t('Signing in…'))
+                        : (passwordMode === 'sign-up' ? t('Create account') : t('Sign in'))}
                     </button>
                     <button
                       type="button"
@@ -159,35 +161,21 @@ export function OnboardingScreen({
                       onClick={() => setPasswordMode((current) => current === 'sign-up' ? 'sign-in' : 'sign-up')}
                       disabled={auth?.actionLoading}
                     >
-                      {passwordMode === 'sign-up' ? 'Already have an account? Sign in' : 'New user? Create account'}
+                      {passwordMode === 'sign-up' ? t('Already have an account? Sign in') : t('New user? Create account')}
                     </button>
                   </form>
                 )}
 
-                {!auth?.isConfigured ? (
-                  <p className="onboarding-email-help" role="status">
-                    Email verification is unavailable until cloud account setup is configured. You can still continue and use the app offline.
-                  </p>
-                ) : null}
-                {auth?.actionError ? <p className="cloud-auth-error" role="alert">{auth.actionError}</p> : null}
-                {auth?.message ? <p className="cloud-auth-message" role="status">{auth.message}</p> : null}
+                {auth?.actionError ? <p className="cloud-auth-error" role="alert">{t(auth.actionError)}</p> : null}
+                {auth?.message ? <p className="cloud-auth-message" role="status">{t(auth.message)}</p> : null}
               </div>
             )}
           </div>
 
-          <div className="privacy-note">
-            <ShieldCheck size={24} />
-            <div>
-              <strong>Your data stays on this device</strong>
-              <span>Works offline.</span>
-            </div>
-          </div>
-
-          <button type="button" className="primary-action full onboarding-button" onClick={onContinue}>
-            Continue
+          <button type="button" className="link-button onboarding-skip" onClick={onContinue}>
+            {t('Skip')}
           </button>
           <StatusMessage type={status.type} message={status.message} />
-          <p className="currency-label">Default: PKR · Customize currency &amp; theme anytime in More</p>
         </section>
       </section>
     </main>

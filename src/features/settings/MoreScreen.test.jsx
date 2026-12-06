@@ -14,4 +14,21 @@ describe('More settings navigation', () => {
     fireEvent.click(cloudSyncButton);
     expect(onOpenCloudSync).toHaveBeenCalledOnce();
   });
+
+  it('places Language directly below Currency and opens its page', () => {
+    const onOpenLanguage = vi.fn();
+    render(
+      <MoreScreen
+        status={{ type: 'idle', message: '' }}
+        onOpenLanguage={onOpenLanguage}
+      />
+    );
+
+    const currencyButton = screen.getByRole('button', { name: 'Currency' });
+    const languageButton = screen.getByRole('button', { name: 'Language' });
+    expect(currencyButton.nextElementSibling).toBe(languageButton);
+
+    fireEvent.click(languageButton);
+    expect(onOpenLanguage).toHaveBeenCalledOnce();
+  });
 });

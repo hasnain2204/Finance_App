@@ -1,6 +1,7 @@
 import { WalletCards } from 'lucide-react';
 import { formatCurrency, formatDate, fromPaisa } from '../../lib/finance';
 import { CategoryIcon } from '../../components/ui';
+import { translateSystemName, useI18n } from '../../i18n';
 
 export function HistoryItem({
   entry,
@@ -9,41 +10,43 @@ export function HistoryItem({
   dateFormat,
   onOpen
 }) {
+  const { t, locale } = useI18n();
   const isBudgetChange = entry.historyType === 'budget';
   const categoryId = entry.categoryId || 'overall';
   const isBudgetAddition = entry.entryType === 'addition';
+  const categoryName = translateSystemName(categoryId, categoryMap[categoryId]?.name || 'Category');
   const budgetLabel = categoryId === 'overall'
-    ? 'Overall budget'
-    : `${categoryMap[categoryId]?.name || 'Category'} budget`;
+    ? t('Overall budget')
+    : `${categoryName} ${t('Budget')}`;
   const budgetCategory = isBudgetAddition ? entry.budgetCategory || 'Other' : budgetLabel;
   const title = isBudgetChange
     ? isBudgetAddition
       ? budgetCategory
       : entry.amount === null
-        ? `${budgetLabel} removed`
+        ? `${budgetLabel} ${t('removed')}`
         : entry.previousAmount === null
-          ? `${budgetLabel} set`
-          : `${budgetLabel} updated`
+          ? `${budgetLabel} ${t('set')}`
+          : `${budgetLabel} ${t('updated')}`
     : entry.title;
   const descriptionPreview = isBudgetChange && entry.description
     ? entry.description.trim().replace(/\s+/g, ' ').split(' ').slice(0, 12).join(' ')
     : '';
   const durationLabel = isBudgetChange && isBudgetAddition
     ? (entry.periodType === 'custom_days' && entry.durationDays
-        ? `${entry.durationDays} days`
+        ? `${new Intl.NumberFormat(locale).format(entry.durationDays)} ${t('days')}`
         : entry.periodType === 'month'
-          ? 'Full month'
+          ? t('Full month')
           : null)
     : null;
   const subtitle = isBudgetChange
     ? descriptionPreview || 'Budget updated'
     : (() => {
-        const paymentMethodLabel = paymentMap[entry.paymentMethodId]?.name || 'Cash';
+        const paymentMethodLabel = translateSystemName(entry.paymentMethodId, paymentMap[entry.paymentMethodId]?.name || 'Cash');
         return entry.title ? `${paymentMethodLabel} · ${entry.title}` : paymentMethodLabel;
       })();
   const amount = isBudgetChange
     ? entry.amount === null
-      ? 'Removed'
+      ? t('Removed')
       : formatCurrency(fromPaisa(entry.amount))
     : formatCurrency(Number(entry.amount || 0));
 
@@ -52,7 +55,7 @@ export function HistoryItem({
       type="button"
       className="transaction-item transaction-row"
       onClick={() => onOpen(entry)}
-      aria-label={`View ${title} transaction`}
+      aria-label={t('View {name} transaction', { name: title })}
     >
       <div className={`transaction-icon ${isBudgetChange ? 'budget-change' : 'expense'}`}>
         {isBudgetChange ? (
@@ -62,7 +65,7 @@ export function HistoryItem({
         )}
       </div>
       <div className="transaction-copy">
-        <strong>{isBudgetChange ? title : categoryMap[entry.categoryId]?.name || 'Other'}</strong>
+        <strong>{isBudgetChange ? title : translateSystemName(entry.categoryId, categoryMap[entry.categoryId]?.name || t('Other'))}</strong>
         <span>
           {durationLabel ? <span className="budget-duration-badge">{durationLabel}</span> : null}
           {subtitle}

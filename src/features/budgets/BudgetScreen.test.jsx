@@ -45,7 +45,7 @@ describe('BudgetScreen', () => {
   it('renders budget items grouped by date and allows clicking an item', () => {
     const handleOpenTransaction = vi.fn();
 
-    const { getByText } = render(
+    const { container, getByText } = render(
       <BudgetScreen
         budgetHistory={dummyBudgetHistory}
         dateFormat="YYYY-MM-DD"
@@ -56,6 +56,7 @@ describe('BudgetScreen', () => {
 
     expect(getByText('Budget history')).toBeDefined();
     expect(getByText('Monthly salary')).toBeDefined();
+    expect(container.querySelector('.transaction-group-card').classList.contains('transactions-list-group-card')).toBe(true);
 
     // Click on item
     fireEvent.click(getByText('Monthly salary'));

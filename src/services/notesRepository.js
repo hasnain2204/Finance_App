@@ -1,6 +1,7 @@
 const notesStorageKey = 'pws-notes';
 const revisionsStorageKey = 'pws-note-revisions';
 const templatesStorageKey = 'pws-note-templates';
+const backupStorageKeys = [notesStorageKey, revisionsStorageKey, templatesStorageKey];
 const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_REVISIONS_PER_NOTE = 30;
 
@@ -54,6 +55,44 @@ export function createNotesRepository(storage) {
     }
   };
 
+  const captureBackupStorage = () => {
+    try {
+      return backupStorageKeys.map((key) => [key, storage.getItem(key)]);
+    } catch (error) {
+      throw new Error('Local Notes data could not be accessed for backup or clearing.', { cause: error });
+    }
+  };
+
+  const restoreBackupStorage = (snapshot) => {
+    const failures = [];
+    for (const [key, value] of snapshot) {
+      try {
+        if (value === null) storage.removeItem(key);
+        else storage.setItem(key, value);
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    return failures;
+  };
+
+  const updateBackupStorage = ({ notes, revisions, templates }) => {
+    const snapshot = captureBackupStorage();
+    try {
+      writeArray(notesStorageKey, notes, 'Saved Notes could not be restored on this device.');
+      writeArray(revisionsStorageKey, revisions, 'Note history could not be restored on this device.');
+      writeArray(templatesStorageKey, templates, 'Note templates could not be restored on this device.');
+    } catch (error) {
+      const rollbackFailures = restoreBackupStorage(snapshot);
+      if (rollbackFailures.length) {
+        throw new Error('Notes restore failed and the previous Notes data could not be fully recovered.', {
+          cause: error
+        });
+      }
+      throw error;
+    }
+  };
+
   const recordRevision = (previous, next) => {
     if (previous.content === next.content && previous.body === next.body && previous.title === next.title) return;
     const revisions = readArray(revisionsStorageKey, 'Note history');
@@ -84,6 +123,54 @@ export function createNotesRepository(storage) {
 
   return {
     list,
+    exportBackupData() {
+      return {
+        notes: listAll(),
+        noteRevisions: readArray(revisionsStorageKey, 'Note history'),
+        noteTemplates: readArray(templatesStorageKey, 'Note templates')
+      };
+    },
+    replaceBackupData(data) {
+      const notes = data?.notes;
+      const revisions = data?.noteRevisions;
+      const templates = data?.noteTemplates;
+      if (![notes, revisions, templates].every(Array.isArray)) {
+        throw new Error('The backup Notes data is incomplete or invalid.');
+      }
+      if (notes.some((note) => (
+        !note || typeof note.id !== 'string' || typeof note.title !== 'string' ||
+        typeof note.body !== 'string' || typeof note.updatedAt !== 'string'
+      ))) {
+        throw new Error('The backup contains invalid saved Notes.');
+      }
+      if (revisions.some((revision) => (
+        !revision || typeof revision.id !== 'string' || typeof revision.noteId !== 'string' ||
+        typeof revision.title !== 'string' || typeof revision.body !== 'string' ||
+        typeof revision.createdAt !== 'string'
+      ))) {
+        throw new Error('The backup contains invalid Note history.');
+      }
+      if (templates.some((template) => (
+        !template || typeof template.id !== 'string' || typeof template.name !== 'string'
+      ))) {
+        throw new Error('The backup contains invalid Note templates.');
+      }
+      updateBackupStorage({ notes, revisions, templates });
+    },
+    clearAllLocalData() {
+      const snapshot = captureBackupStorage();
+      try {
+        for (const key of backupStorageKeys) storage.removeItem(key);
+      } catch (error) {
+        const rollbackFailures = restoreBackupStorage(snapshot);
+        if (rollbackFailures.length) {
+          throw new Error('Notes clearing failed and the previous Notes data could not be fully recovered.', {
+            cause: error
+          });
+        }
+        throw new Error('Local Notes data could not be cleared.', { cause: error });
+      }
+    },
     listTrash() {
       const expiredBefore = Date.now() - TRASH_RETENTION_MS;
       const allNotes = listAll();
@@ -152,6 +239,9 @@ function getNotesRepository() {
 
 export const notesRepository = {
   list: () => getNotesRepository().list(),
+  exportBackupData: () => getNotesRepository().exportBackupData(),
+  replaceBackupData: (data) => getNotesRepository().replaceBackupData(data),
+  clearAllLocalData: () => getNotesRepository().clearAllLocalData(),
   listTrash: () => getNotesRepository().listTrash(),
   listRevisions: (noteId) => getNotesRepository().listRevisions(noteId),
   listTemplates: () => getNotesRepository().listTemplates(),

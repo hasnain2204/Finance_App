@@ -1,8 +1,10 @@
 import { Cloud, RotateCw, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { BackHeader } from '../../components/ui';
+import { useI18n } from '../../i18n';
 
 export function CloudSyncScreen({ onBack, auth, sync, onOpenCloudAccount, onToggleSync }) {
+  const { t } = useI18n();
   const [toggleError, setToggleError] = useState('');
   const connectedEmail = auth?.user?.email;
   const enabled = sync?.syncEnabled === true;
@@ -16,7 +18,7 @@ export function CloudSyncScreen({ onBack, auth, sync, onOpenCloudAccount, onTogg
     try {
       await onToggleSync(!enabled);
     } catch (error) {
-      setToggleError(error?.message || 'Could not update Cloud Sync.');
+      setToggleError(error?.message || t('Could not update Cloud Sync.'));
     }
   };
 
@@ -28,8 +30,8 @@ export function CloudSyncScreen({ onBack, auth, sync, onOpenCloudAccount, onTogg
         <div className="export-data-notice about-local-notice">
           <ShieldCheck size={20} aria-hidden="true" />
           <div>
-            <strong>Online sync available</strong>
-            <p>Connect an email account and enable sync for this device.</p>
+            <strong>{t('Online sync available')}</strong>
+            <p>{t('Connect an email account and enable sync for this device.')}</p>
           </div>
         </div>
 
@@ -49,31 +51,31 @@ export function CloudSyncScreen({ onBack, auth, sync, onOpenCloudAccount, onTogg
                   }
                 }}
                 disabled={sync?.busy || !sync?.syncEnabled}
-                aria-label={sync?.busy ? 'Syncing…' : 'Sync now'}
-                title={sync?.busy ? 'Syncing…' : 'Sync now'}
+                aria-label={sync?.busy ? t('Syncing…') : t('Sync now')}
+                title={sync?.busy ? t('Syncing…') : t('Sync now')}
               >
                 <RotateCw size={17} aria-hidden="true" />
               </button>
             ) : null}
           </div>
           {auth?.loading ? (
-            <p className="cloud-sync-account" role="status">Checking this device for a saved account…</p>
+            <p className="cloud-sync-account" role="status">{t('Checking this device for a saved account…')}</p>
           ) : connectedEmail ? (
             <>
-              <p className="cloud-sync-account">Connected account <strong>{connectedEmail}</strong></p>
+              <p className="cloud-sync-account">{t('Connected account')} <strong>{connectedEmail}</strong></p>
               <div className="cloud-sync-toggle-row">
                 <div>
-                  <strong>Sync this device</strong>
+                  <strong>{t('Sync this device')}</strong>
                   <p>{enabled
-                    ? 'Changes sync automatically while this device is online.'
-                    : 'Cloud syncing is off. Your finance data remains available on this device.'}</p>
+                    ? t('Changes sync automatically while this device is online.')
+                    : t('Cloud syncing is off. Your finance data remains available on this device.')}</p>
                 </div>
                 <button
                   type="button"
                   className="preferences-toggle"
                   role="switch"
                   aria-checked={enabled}
-                  aria-label="Cloud Sync"
+                  aria-label={t('Cloud Sync')}
                   disabled={toggleDisabled}
                   onClick={handleToggle}
                 >
@@ -82,27 +84,27 @@ export function CloudSyncScreen({ onBack, auth, sync, onOpenCloudAccount, onTogg
               </div>
               {accountMismatch ? (
                 <p className="cloud-sync-error" role="alert">
-                  This device is bound to another account. Sync is paused to protect its records.
+                  {t('This device is bound to another account. Sync is paused to protect its records.')}
                 </p>
               ) : null}
             </>
           ) : (
             <div className="cloud-sync-unconnected">
-              <p>No account is connected. Connect an email address (Gmail works) to enable Cloud Sync.</p>
+              <p>{t('No account is connected. Connect an email address (Gmail works) to enable Cloud Sync.')}</p>
               <button type="button" className="secondary-button" onClick={onOpenCloudAccount}>
-                Connect account
+                {t('Connect account')}
               </button>
               <div className="cloud-sync-toggle-row">
                 <div>
-                  <strong>Sync this device</strong>
-                  <p>Unavailable until an account is connected.</p>
+                  <strong>{t('Sync this device')}</strong>
+                  <p>{t('Unavailable until an account is connected.')}</p>
                 </div>
                 <button
                   type="button"
                   className="preferences-toggle"
                   role="switch"
                   aria-checked="false"
-                  aria-label="Cloud Sync"
+                  aria-label={t('Cloud Sync')}
                   disabled
                 >
                   <span />

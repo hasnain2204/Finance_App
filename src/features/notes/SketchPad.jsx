@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { ArrowLeft, Eraser } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 const penColors = [
   { name: 'Forest green', value: '#17634f' },
@@ -11,6 +12,7 @@ const penColors = [
 ];
 
 export function SketchPad({ onSave }) {
+  const { t, locale } = useI18n();
   const canvasRef = useRef(null);
   const [drawing, setDrawing] = useState(false);
   const [penColor, setPenColor] = useState(penColors[0].value);
@@ -65,41 +67,41 @@ export function SketchPad({ onSave }) {
           type="button"
           className="back-button"
           onClick={() => onSave(canvasRef.current.toDataURL('image/png'))}
-          aria-label="Back to note and save sketch"
+          aria-label={t('Back to note and save sketch')}
         >
           <ArrowLeft size={22} />
         </button>
-        <h1>Sketch</h1>
-        <button type="button" className="notes-tool-icon" onClick={clear} aria-label="Clear sketch" title="Clear sketch">
+        <h1>{t('Sketch')}</h1>
+        <button type="button" className="notes-tool-icon" onClick={clear} aria-label={t('Clear sketch')} title={t('Clear sketch')}>
           <Eraser size={18} />
         </button>
       </header>
       <div className="notes-sketch-tools">
-        <div className="notes-sketch-colors" role="group" aria-label="Pen color">
+        <div className="notes-sketch-colors" role="group" aria-label={t('Pen color')}>
           {penColors.map((color) => (
             <button
               type="button"
               key={color.value}
               className={`notes-sketch-color ${penColor === color.value ? 'selected' : ''}`}
               style={{ backgroundColor: color.value }}
-              aria-label={`${color.name} pen`}
+              aria-label={t('{name} pen', { name: t(color.name) })}
               aria-pressed={penColor === color.value}
-              title={color.name}
+              title={t(color.name)}
               onClick={() => setPenColor(color.value)}
             />
           ))}
         </div>
         <label className="notes-sketch-size-control">
-          <span>Pen size</span>
+          <span>{t('Pen size')}</span>
           <input
             type="range"
             min="1"
             max="16"
             value={penSize}
             onChange={(event) => setPenSize(Number(event.target.value))}
-            aria-label="Pen size"
+            aria-label={t('Pen size')}
           />
-          <output>{penSize}px</output>
+          <output>{new Intl.NumberFormat(locale).format(penSize)}px</output>
         </label>
       </div>
       <canvas
@@ -111,9 +113,9 @@ export function SketchPad({ onSave }) {
         onPointerMove={draw}
         onPointerUp={finishDrawing}
         onPointerCancel={finishDrawing}
-        aria-label="Draw a sketch"
+        aria-label={t('Draw a sketch')}
       />
-      <p className="notes-sketch-hint">Your sketch saves when you return to the note.</p>
+      <p className="notes-sketch-hint">{t('Your sketch saves when you return to the note.')}</p>
     </main>
   );
 }

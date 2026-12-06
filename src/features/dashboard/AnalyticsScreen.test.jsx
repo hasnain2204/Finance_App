@@ -57,6 +57,49 @@ describe('AnalyticsScreen', () => {
     expect(onOpenTransaction).toHaveBeenCalledTimes(1);
   });
 
+  it('shows full-period radio filters at the top and applies the selection to analytics and the chart', () => {
+    const { container } = render(
+      <AnalyticsScreen
+        transactions={[]}
+        totalBudgetPaisa={toPaisa(2000)}
+        monthlyBudget={2000}
+        monthlyExpense={0}
+        monthlyExpenseTrend={[]}
+        monthlyBudgetTrend={[]}
+        categoryMap={{}}
+        paymentMap={{}}
+        onOpenTransaction={vi.fn()}
+      />
+    );
+
+    const monthRadio = screen.getByRole('radio', { name: '1 month' });
+    expect(monthRadio.getAttribute('aria-checked')).toBe('true');
+    expect(container.querySelector('.analytics-v2').firstElementChild.classList.contains('analytics-range-selector')).toBe(true);
+    expect(container.querySelector('.analytics-v2').children[1].classList.contains('analytics-overview')).toBe(true);
+
+    const end = new Date();
+    const start = new Date(end);
+    const dayOfMonth = start.getDate();
+    start.setDate(1);
+    start.setMonth(start.getMonth() - 1);
+    start.setDate(Math.min(dayOfMonth, new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate()));
+    const expectedMonthDays = Math.floor((Date.UTC(end.getFullYear(), end.getMonth(), end.getDate()) -
+      Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) / 86_400_000) + 1;
+    expect(container.querySelectorAll('.weekly-day-hit')).toHaveLength(expectedMonthDays);
+
+    fireEvent.click(screen.getByRole('radio', { name: '1 week' }));
+    expect(container.querySelectorAll('.weekly-day-hit')).toHaveLength(7);
+    fireEvent.click(screen.getByRole('radio', { name: '6 months' }));
+    expect(container.querySelectorAll('.weekly-day-hit').length).toBeGreaterThan(7);
+    fireEvent.click(screen.getByRole('radio', { name: 'All Time' }));
+    expect(screen.getByRole('radio', { name: 'All Time' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByText('Selected day')).toBeNull();
+    expect(container.querySelector('.weekly-readout-date strong')).toBeTruthy();
+    expect(container.querySelectorAll('.weekly-readout-pill small')).toHaveLength(0);
+    expect(container.querySelector('.weekly-chart-legend').textContent).toContain('Available');
+    expect(container.querySelector('.weekly-chart-legend').textContent).toContain('Expense');
+  });
+
   it('removes redundant Pace & Projections, Category Drill-Down, and Behavioral Insights labels', () => {
     const currentMonth = getLocalDateString().slice(0, 7);
     render(

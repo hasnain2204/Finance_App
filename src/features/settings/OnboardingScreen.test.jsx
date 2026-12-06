@@ -20,13 +20,37 @@ function renderOnboarding(auth = { isConfigured: true, actionLoading: false, sen
 }
 
 describe('OnboardingScreen email verification', () => {
+  it('uses the updated welcome and setup copy without extra info cards', () => {
+    renderOnboarding();
+
+    expect(screen.getByRole('heading', { name: 'Welcome' })).toBeTruthy();
+    expect(screen.getByText('Personal Finance Management and Record App')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Basic setup' })).toBeTruthy();
+    expect(screen.getByText('Verify Email')).toBeTruthy();
+    expect(screen.queryByText(/Start now and make it yours/)).toBeNull();
+    expect(screen.queryByText(/Your data stays on this device/)).toBeNull();
+    expect(screen.queryByText(/Default: PKR/)).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Verify' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Sign' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Skip' })).toBeTruthy();
+  });
+
+  it('shows why verification is unavailable without an extra tagline below the button', () => {
+    renderOnboarding({ isConfigured: false, actionLoading: false });
+
+    const unavailableButton = screen.getByRole('button', { name: 'Email verification unavailable' });
+    expect(unavailableButton.disabled).toBe(true);
+    expect(screen.queryByText(/Email verification is unavailable until cloud account setup/)).toBeNull();
+  });
+
   it('sends an optional verification link and still allows local onboarding', async () => {
     const { auth, onContinue } = renderOnboarding();
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'user@gmail.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send verification link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
 
     await waitFor(() => expect(auth.sendEmailVerificationLink).toHaveBeenCalledWith('user@gmail.com'));
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     expect(onContinue).toHaveBeenCalledOnce();
   });
 
@@ -67,8 +91,9 @@ describe('OnboardingScreen email verification', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: /Email & Password/i }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Sign' }));
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'user@gmail.com' } });
+    expect(screen.getByPlaceholderText('Password')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Secret123!' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 

@@ -1,4 +1,5 @@
 import { BackHeader, StatusMessage, ThemedDatePicker, ThemedSelect } from '../../components/ui';
+import { translateSystemName, useI18n } from '../../i18n';
 
 export function AddTransactionScreen({
   editingTransactionId,
@@ -11,6 +12,7 @@ export function AddTransactionScreen({
   onChange,
   onSubmit
 }) {
+  const { t } = useI18n();
   return (
     <main className="add-transaction-shell">
       <BackHeader
@@ -24,7 +26,7 @@ export function AddTransactionScreen({
         <form className="transaction-form" onSubmit={onSubmit}>
           <div className="form-inline-row">
             <label htmlFor="transaction-amount" className="form-inline-label">
-              Amount <span className="required-star" aria-hidden="true">*</span>
+              {t('Amount')} <span className="required-star" aria-hidden="true">*</span>
             </label>
             <div className="form-inline-control">
               <input
@@ -42,40 +44,40 @@ export function AddTransactionScreen({
           </div>
 
           <div className="form-inline-row">
-            <label htmlFor="transaction-category" className="form-inline-label">Category</label>
+            <label htmlFor="transaction-category" className="form-inline-label">{t('Category')}</label>
             <div className="form-inline-control">
               <ThemedSelect
                 id="transaction-category"
                 name="categoryId"
-                label="Category"
+                label={t('Category')}
                 value={form.categoryId}
                 onChange={onChange}
-                options={categories.map((c) => ({ value: c.id, label: c.name }))}
+                options={categories.map((c) => ({ value: c.id, label: translateSystemName(c.id, c.name) }))}
               />
             </div>
           </div>
 
           <div className="form-inline-row">
-            <label htmlFor="transaction-method" className="form-inline-label">Payment Method</label>
+            <label htmlFor="transaction-method" className="form-inline-label">{t('Payment Method')}</label>
             <div className="form-inline-control">
               <ThemedSelect
                 id="transaction-method"
                 name="paymentMethodId"
-                label="Payment Method"
+                label={t('Payment Method')}
                 value={form.paymentMethodId}
                 onChange={onChange}
-                options={paymentMethods.map((m) => ({ value: m.id, label: m.name }))}
+                options={paymentMethods.map((m) => ({ value: m.id, label: translateSystemName(m.id, m.name) }))}
               />
             </div>
           </div>
 
           <div className="form-inline-row">
-            <label htmlFor="transaction-date" className="form-inline-label">Date</label>
+            <label htmlFor="transaction-date" className="form-inline-label">{t('Date')}</label>
             <div className="form-inline-control">
               <ThemedDatePicker
                 id="transaction-date"
                 name="date"
-                label="Date"
+                label={t('Date')}
                 value={form.date}
                 onChange={onChange}
                 dateFormat={dateFormat}
@@ -84,14 +86,14 @@ export function AddTransactionScreen({
           </div>
 
           <div className="form-inline-row">
-            <label htmlFor="transaction-title" className="form-inline-label">Description</label>
+            <label htmlFor="transaction-title" className="form-inline-label">{t('Description')}</label>
             <div className="form-inline-control">
-              <input id="transaction-title" name="title" value={form.title} onChange={onChange} placeholder="Description" />
+              <input id="transaction-title" name="title" value={form.title} onChange={onChange} placeholder={t('Description')} />
             </div>
           </div>
 
           <button className="primary-action full transaction-save-button" type="submit">
-            {editingTransactionId ? 'Save Changes' : 'Save Expense'}
+            {editingTransactionId ? t('Save Changes') : t('Save Expense')}
           </button>
         </form>
 

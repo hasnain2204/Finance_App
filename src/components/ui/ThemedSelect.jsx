@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, X } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 function Portal({ children }) {
   if (typeof document === 'undefined') return null;
@@ -11,6 +12,7 @@ export function ThemedSelect({
   id: customId,
   name,
   label,
+  ariaLabel,
   value,
   onChange,
   options,
@@ -20,6 +22,7 @@ export function ThemedSelect({
   disabled = false,
   className = ''
 }) {
+  const { t } = useI18n();
   const generatedId = useId();
   const id = customId || generatedId;
   const [isOpen, setIsOpen] = useState(false);
@@ -51,7 +54,7 @@ export function ThemedSelect({
   }, [options, children]);
 
   const selectedOption = resolvedOptions.find((opt) => String(opt.value) === String(value));
-  const displayLabel = selectedOption ? selectedOption.label : placeholder;
+  const displayLabel = selectedOption ? selectedOption.label : t(placeholder);
 
   const handleSelectOption = (optValue) => {
     if (disabled) return;
@@ -136,6 +139,7 @@ export function ThemedSelect({
         type="button"
         id={id}
         className={`themed-select-trigger ${isOpen ? 'is-open' : ''} ${disabled ? 'is-disabled' : ''}`}
+        aria-label={ariaLabel}
         onClick={() => !disabled && setIsOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
@@ -162,18 +166,18 @@ export function ThemedSelect({
               className="themed-select-sheet"
               role="dialog"
               aria-modal="true"
-              aria-label={label || 'Select option'}
+              aria-label={label ? t(label) : t('Select option')}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="themed-select-handle" aria-hidden="true" />
 
               <header className="themed-select-sheet-header">
-                <h3 className="themed-select-sheet-title">{label || 'Select'}</h3>
+                <h3 className="themed-select-sheet-title">{label ? t(label) : t('Select')}</h3>
                 <button
                   type="button"
                   className="themed-select-sheet-close"
                   onClick={() => setIsOpen(false)}
-                  aria-label="Close"
+                  aria-label={t('Close')}
                 >
                   <X size={18} strokeWidth={2.4} />
                 </button>
@@ -182,7 +186,7 @@ export function ThemedSelect({
               <div
                 className="themed-select-options"
                 role="listbox"
-                aria-label={label || 'Options'}
+                aria-label={label ? t(label) : t('Options')}
               >
                 {resolvedOptions.map((opt) => {
                   const isSelected = String(opt.value) === String(value);

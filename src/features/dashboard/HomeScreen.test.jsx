@@ -26,7 +26,7 @@ describe('HomeScreen', () => {
       { id: 'b1', amount: toPaisa(50000), date: `${currentMonth}-01`, createdAt: `${currentMonth}-01T10:00:00Z` }
     ];
 
-    const { getAllByText } = render(
+    const { getAllByText, container } = render(
       <HomeScreen
         preferences={dummyPreferences}
         budgets={[{ id: 'budget-all-overall', categoryId: 'overall', amount: toPaisa(80000) }]}
@@ -55,6 +55,12 @@ describe('HomeScreen', () => {
     // Available balance = 80,000 - 15,000 = 65,000
     const availablePills = getAllByText(/PKR 65,000/);
     expect(availablePills.length).toBeGreaterThan(0);
+
+    expect(container.querySelectorAll('.home-summary-metric')).toHaveLength(3);
+    expect(container.querySelector('.home-budget-progress-wrap')).toBeNull();
+    expect(container.querySelector('.home-usage-metric').textContent).toContain('6%');
+    expect(container.querySelectorAll('.compact-stat-item')).toHaveLength(4);
+    expect(container.querySelector('.compact-dock-add')).toBeNull();
   });
 
   it('isolates budget to current month while available balance preserves all-time account funds', () => {

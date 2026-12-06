@@ -9,8 +9,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'PWS V1',
-        short_name: 'PWS',
+        name: 'PFA - Personal Finance App',
+        short_name: 'PFA',
         description: 'Personal finance and expense tracking app',
         theme_color: '#17634f',
         background_color: '#f5f8f6',

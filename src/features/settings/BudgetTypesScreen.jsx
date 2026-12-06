@@ -1,4 +1,5 @@
 import { NamedEntityManager } from '../../components/ui';
+import { useI18n } from '../../i18n';
 
 export function BudgetTypesScreen({
   budgetTypes,
@@ -20,6 +21,7 @@ export function BudgetTypesScreen({
   onSelectDefault,
   onReorder
 }) {
+  const { t } = useI18n();
   return (
     <NamedEntityManager
       title="Budget Types"
@@ -45,7 +47,7 @@ export function BudgetTypesScreen({
       deleteTitle="Delete Budget Type?"
       deleteDescription={
         budgetTypeToDelete
-          ? `Delete “${budgetTypeToDelete.name}”? Any budgets using this budget type will be changed to General.`
+          ? t('Delete “{name}”? Any budgets using this budget type will be changed to General.', { name: budgetTypeToDelete.name })
           : ''
       }
       nameLabel="Budget Type Name"

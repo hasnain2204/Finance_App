@@ -19,6 +19,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import TaskItem from '@tiptap/extension-task-item';
 import TaskList from '@tiptap/extension-task-list';
+import { useI18n } from '../../i18n';
 
 const toolbarActions = [
   { label: 'Heading 1', icon: Heading1, run: (editor) => editor.chain().focus().toggleHeading({ level: 1 }).run() },
@@ -78,6 +79,7 @@ function moveCompletedTasksToBottom(node) {
 }
 
 export function NoteEditor({ note, onChange }) {
+  const { t } = useI18n();
   const onChangeRef = useRef(onChange);
   const draggedTaskPosition = useRef(null);
 
@@ -114,17 +116,17 @@ export function NoteEditor({ note, onChange }) {
     }
   }, [editor, note.content, note.body]);
 
-  if (!editor) return <div className="notes-editor-loading" role="status">Opening editor…</div>;
+  if (!editor) return <div className="notes-editor-loading" role="status">{t('Opening editor…')}</div>;
 
   return (
     <div className="notes-rich-editor">
-      <div className="notes-format-toolbar" role="toolbar" aria-label="Note formatting">
+      <div className="notes-format-toolbar" role="toolbar" aria-label={t('Note formatting')}>
         {toolbarActions.map(({ label, icon: Icon, run }) => (
           <button
             type="button"
             className="notes-format-button"
             key={label}
-            aria-label={label}
+            aria-label={t(label)}
             aria-pressed={activeStates[label](editor)}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => run(editor)}
@@ -136,7 +138,7 @@ export function NoteEditor({ note, onChange }) {
         <button
           type="button"
           className="notes-format-button"
-          aria-label="Undo"
+          aria-label={t('Undo')}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => editor.chain().focus().undo().run()}
           disabled={!editor.can().undo()}
@@ -146,7 +148,7 @@ export function NoteEditor({ note, onChange }) {
         <button
           type="button"
           className="notes-format-button"
-          aria-label="Redo"
+          aria-label={t('Redo')}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => editor.chain().focus().redo().run()}
           disabled={!editor.can().redo()}
@@ -157,7 +159,7 @@ export function NoteEditor({ note, onChange }) {
       <EditorContent
         editor={editor}
         className="notes-rich-content"
-        aria-label="Note content"
+        aria-label={t('Note content')}
         onDragStart={(event) => {
           const taskItem = event.target.closest('li[data-type="taskItem"]');
           if (!taskItem) return;

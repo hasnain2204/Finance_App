@@ -2,18 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Calendar, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { formatDate, getLocalDateString } from '../../lib/finance';
+import { useI18n } from '../../i18n';
 
 function Portal({ children }) {
   if (typeof document === 'undefined') return null;
   return createPortal(children, document.body);
 }
-
-const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December'
-];
-
-const WEEKDAY_NAMES = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
 export function ThemedDatePicker({
   id: customId,
@@ -26,6 +20,7 @@ export function ThemedDatePicker({
   disabled = false,
   className = ''
 }) {
+  const { t, locale } = useI18n();
   const generatedId = useId();
   const id = customId || generatedId;
   const [isOpen, setIsOpen] = useState(false);
@@ -45,6 +40,13 @@ export function ThemedDatePicker({
   // Calendar view year and month (month is 0-indexed)
   const [viewYear, setViewYear] = useState(() => parsedDate.getFullYear());
   const [viewMonth, setViewMonth] = useState(() => parsedDate.getMonth());
+  const monthNames = Array.from({ length: 12 }, (_, month) =>
+    new Intl.DateTimeFormat(locale, { month: 'long' }).format(new Date(2024, month, 1))
+  );
+  const weekdayNames = Array.from({ length: 7 }, (_, day) =>
+    new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(new Date(2024, 0, day + 7))
+  );
+  const formatDay = (day) => new Intl.NumberFormat(locale, { useGrouping: false }).format(day);
 
   // Sync calendar view month/year when modal opens
   useEffect(() => {
@@ -84,11 +86,11 @@ export function ThemedDatePicker({
       `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
     return [
-      { label: '2 Days Ago', value: formatPreset(twoDaysAgo) },
-      { label: 'Yesterday', value: formatPreset(yest) },
-      { label: 'Today', value: formatPreset(now) }
+      { label: t('2 Days Ago'), value: formatPreset(twoDaysAgo) },
+      { label: t('Yesterday'), value: formatPreset(yest) },
+      { label: t('Today'), value: formatPreset(now) }
     ];
-  }, []);
+  }, [t]);
 
   const handleSelectDate = (dateStr) => {
     if (disabled) return;
@@ -215,6 +217,7 @@ export function ThemedDatePicker({
         type="button"
         id={id}
         className={`themed-select-trigger ${isOpen ? 'is-open' : ''} ${disabled ? 'is-disabled' : ''}`}
+        aria-label={`${t(label)}: ${displayLabel}`}
         onClick={() => !disabled && setIsOpen((prev) => !prev)}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
@@ -241,18 +244,18 @@ export function ThemedDatePicker({
               className="themed-select-sheet themed-date-picker-sheet"
               role="dialog"
               aria-modal="true"
-              aria-label={label || 'Select Date'}
+              aria-label={label ? t(label) : t('Select Date')}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="themed-select-handle" aria-hidden="true" />
 
               <header className="themed-select-sheet-header">
-                <h3 className="themed-select-sheet-title">{label || 'Select Date'}</h3>
+                <h3 className="themed-select-sheet-title">{label ? t(label) : t('Select Date')}</h3>
                 <button
                   type="button"
                   className="themed-select-sheet-close"
                   onClick={() => setIsOpen(false)}
-                  aria-label="Close"
+                  aria-label={t('Close')}
                 >
                   <X size={18} strokeWidth={2.4} />
                 </button>
@@ -260,7 +263,7 @@ export function ThemedDatePicker({
 
               <div className="themed-date-picker-body">
                 {/* Quick Date Presets Bar */}
-                <div className="themed-date-presets-bar" aria-label="Quick date choices">
+                <div className="themed-date-presets-bar" aria-label={t('Quick date choices')}>
                   {presets.map((preset) => {
                     const isSelected = preset.value === value;
                     return (
@@ -282,20 +285,20 @@ export function ThemedDatePicker({
                     type="button"
                     className="themed-date-nav-btn"
                     onClick={handlePrevMonth}
-                    aria-label="Previous month"
+                    aria-label={t('Previous month')}
                   >
                     <ChevronLeft size={20} strokeWidth={2.4} />
                   </button>
 
                   <strong className="themed-date-month-title">
-                    {MONTH_NAMES[viewMonth]} {viewYear}
+                    {monthNames[viewMonth]} {new Intl.NumberFormat(locale, { useGrouping: false }).format(viewYear)}
                   </strong>
 
                   <button
                     type="button"
                     className="themed-date-nav-btn"
                     onClick={handleNextMonth}
-                    aria-label="Next month"
+                    aria-label={t('Next month')}
                   >
                     <ChevronRight size={20} strokeWidth={2.4} />
                   </button>
@@ -303,7 +306,7 @@ export function ThemedDatePicker({
 
                 {/* Weekday Header */}
                 <div className="themed-date-weekdays-row" aria-hidden="true">
-                  {WEEKDAY_NAMES.map((name) => (
+                  {weekdayNames.map((name) => (
                     <span key={name} className="themed-date-weekday">
                       {name}
                     </span>
@@ -311,7 +314,7 @@ export function ThemedDatePicker({
                 </div>
 
                 {/* Days Grid */}
-                <div className="themed-date-days-grid" role="grid" aria-label="Calendar days">
+                <div className="themed-date-days-grid" role="grid" aria-label={t('Calendar days')}>
                   {calendarDays.map((cell) => {
                     if (cell.empty) {
                       return <div key={cell.key} className="themed-date-day-empty" aria-hidden="true" />;
@@ -323,10 +326,10 @@ export function ThemedDatePicker({
                         type="button"
                         className={`themed-date-day-btn ${cell.isSelected ? 'is-selected' : ''} ${cell.isToday ? 'is-today' : ''}`}
                         onClick={() => handleSelectDate(cell.dateStr)}
-                        aria-label={`${cell.day} ${MONTH_NAMES[viewMonth]} ${viewYear}`}
+                        aria-label={`${formatDay(cell.day)} ${monthNames[viewMonth]} ${new Intl.NumberFormat(locale, { useGrouping: false }).format(viewYear)}`}
                         aria-pressed={cell.isSelected}
                       >
-                        {cell.day}
+                        {formatDay(cell.day)}
                       </button>
                     );
                   })}

@@ -1,6 +1,6 @@
 {
   "appId": "com.pwsv1.finance",
-  "appName": "PWS",
+  "appName": "PFA - Personal Finance App",
   "webDir": "dist",
   "server": {
     "androidScheme": "https"

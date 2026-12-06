@@ -1,4 +1,5 @@
 import { NamedEntityManager } from '../../components/ui';
+import { useI18n } from '../../i18n';
 
 export function PaymentMethodsScreen({
   paymentMethods,
@@ -20,6 +21,7 @@ export function PaymentMethodsScreen({
   onSelectDefault,
   onReorder
 }) {
+  const { t } = useI18n();
   return (
     <NamedEntityManager
       title="Payment Methods"
@@ -45,7 +47,7 @@ export function PaymentMethodsScreen({
       deleteTitle="Delete Payment Method?"
       deleteDescription={
         paymentMethodToDelete
-          ? `Delete “${paymentMethodToDelete.name}”? Any transactions using this payment method will be changed to General.`
+          ? t('Delete “{name}”? Any transactions using this payment method will be changed to General.', { name: paymentMethodToDelete.name })
           : ''
       }
       nameLabel="Payment Method Name"

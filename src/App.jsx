@@ -19,6 +19,7 @@ import { CategoriesScreen } from './features/categories/CategoriesScreen';
 import { MoreScreen } from './features/settings/MoreScreen';
 import { PreferencesScreen } from './features/settings/PreferencesScreen';
 import { CurrencyScreen } from './features/settings/CurrencyScreen';
+import { LanguageScreen } from './features/settings/LanguageScreen';
 import { AppearanceScreen } from './features/settings/AppearanceScreen';
 import { DateFormatScreen } from './features/settings/DateFormatScreen';
 import { NotificationsScreen } from './features/settings/NotificationsScreen';
@@ -32,7 +33,13 @@ import { PinUnlockScreen, PrivacySecurityScreen } from './features/settings/Priv
 import { useCloudSync } from './services/CloudSyncContext';
 import CloudSyncProvider from './services/CloudSyncProvider';
 import { securityRepository } from './services/securityRepository';
-import { supabaseConfiguration } from './services/supabaseClient';
+import {
+  assertBackupAccountBinding,
+  assertClearAccountBinding,
+  clearCloudFinanceData
+} from './services/accountData';
+import { supabaseClient, supabaseConfiguration } from './services/supabaseClient';
+import { useI18n } from './i18n';
 
 const AnalyticsScreen = lazy(() => import('./features/dashboard/AnalyticsScreen').then((m) => ({ default: m.AnalyticsScreen })));
 const NotesScreen = lazy(() => import('./features/notes/NotesScreen').then((m) => ({ default: m.NotesScreen })));
@@ -66,6 +73,8 @@ function App() {
 
 function AppContent({ app, activateCloudRuntime }) {
   const { auth, sync } = useCloudSync();
+  const { t } = useI18n();
+  const [isClearingData, setIsClearingData] = useState(false);
   const [securitySettings, setSecuritySettings] = useState(() => securityRepository.read());
   const [appUnlocked, setAppUnlocked] = useState(() => !securityRepository.read().appLockEnabled);
   const [notesUnlocked, setNotesUnlocked] = useState(false);
@@ -210,10 +219,87 @@ function AppContent({ app, activateCloudRuntime }) {
     }
   };
 
+  const handleExportJson = async () => {
+    const accountUserId = auth?.user?.id || null;
+    try {
+      if (auth?.loading) throw new Error('Wait for the cloud account session to finish loading before exporting.');
+      await assertBackupAccountBinding(repository, accountUserId);
+      if (accountUserId !== (auth?.user?.id || null)) {
+        throw new Error('The signed-in account changed. The backup was not exported.');
+      }
+      await app.handleExport({ includeNotes: !accountUserId });
+    } catch (error) {
+      setStatus({ type: 'error', message: error?.message || 'Could not verify backup account ownership.' });
+    }
+  };
+
+  const handleClearData = async (expectedUserId) => {
+    if (isClearingData) return;
+    setIsClearingData(true);
+    setStatus({ type: 'idle', message: '' });
+    let cloudCleared = false;
+    let syncPaused = false;
+    try {
+      if (sync?.busy) throw new Error('Wait for the current sync operation to finish before clearing data.');
+      const currentUserId = auth?.user?.id || null;
+      if (expectedUserId && currentUserId !== expectedUserId) {
+        throw new Error('The signed-in account changed. No finance data was cleared.');
+      }
+      if (!expectedUserId && currentUserId) {
+        throw new Error('A cloud account is now signed in. Reopen this action to confirm clearing that account too.');
+      }
+      await assertClearAccountBinding(repository, expectedUserId || null);
+
+      if (expectedUserId) {
+        if (auth?.loading) throw new Error('Wait for the cloud account session to finish loading.');
+        if (!sync) throw new Error('Cloud sync is not ready. No finance data was cleared.');
+        await sync.setSyncEnabled(false);
+        syncPaused = true;
+        await repository.pauseSyncForAccountClear(expectedUserId);
+        await clearCloudFinanceData(supabaseClient, expectedUserId);
+        cloudCleared = true;
+      }
+
+      await repository.clearLocalFinanceData(expectedUserId || null);
+      const refreshed = await loadData();
+      if (!refreshed) {
+        throw new Error('The finance data reset completed, but the app could not reload its local state.');
+      }
+      if (expectedUserId && !await sync.refresh()) {
+        setStatus({
+          type: 'error',
+          message: 'Local and cloud finance data were cleared, but the sync status could not be refreshed. Sync remains paused.'
+        });
+        return;
+      }
+      setStatus({
+        type: 'success',
+        message: expectedUserId
+          ? 'Local finance data and Notes cleared, along with this account’s cloud finance rows. Your Auth account and security settings remain; sync is paused until a new sync preview.'
+          : 'Local finance data and Notes cleared. Cloud account data and security settings were not changed.'
+      });
+    } catch (error) {
+      const message = cloudCleared
+        ? 'Cloud finance data was cleared, but the local device reset did not fully complete. {reason}'
+        : expectedUserId
+          ? syncPaused
+            ? 'Cloud clear was not confirmed. Local finance rows were not cleared and sync remains paused. {reason}'
+            : 'No local or cloud data was cleared. {reason}'
+          : 'Local device data clear did not fully complete. {reason}';
+      setStatus({
+        type: 'error',
+        message,
+        messageParams: { reason: error?.message || t('Please try again.') }
+      });
+    } finally {
+      setIsClearingData(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <main className="loading-shell" aria-live="polite" aria-busy="true">
-        <h2 className="loading-title">Home</h2>
+        <h2 className="loading-title">{t('Home')}</h2>
         <section className="loading-content">
           <div className="loading-card loading-card-wide">
             <div className="skeleton-line skeleton-line-lg" />
@@ -251,7 +337,7 @@ function AppContent({ app, activateCloudRuntime }) {
     return (
       <PinUnlockScreen
         title="App locked"
-        description="Unlock PWS with your PIN or device biometrics."
+        description="Unlock PFA with your PIN or device biometrics."
         biometricEnabled={securitySettings.biometricEnabled}
         onUnlock={unlockWithPin}
         onBiometric={unlockWithBiometric}
@@ -285,7 +371,7 @@ function AppContent({ app, activateCloudRuntime }) {
       );
     }
     return (
-      <Suspense fallback={<main className="account-shell" role="status">Loading notes…</main>}>
+      <Suspense fallback={<main className="account-shell" role="status">{t('Loading notes…')}</main>}>
         <NotesScreen onBack={() => { setNotesUnlocked(false); setTab('analytics'); }} />
       </Suspense>
     );
@@ -384,7 +470,7 @@ function AppContent({ app, activateCloudRuntime }) {
 
   if (tab === 'cloud-account') {
     return (
-      <Suspense fallback={<main className="account-shell" role="status">Loading account tools…</main>}>
+      <Suspense fallback={<main className="account-shell" role="status">{t('Loading account tools…')}</main>}>
         <CloudAccountPanel
           auth={auth}
           sync={sync}
@@ -490,6 +576,16 @@ function AppContent({ app, activateCloudRuntime }) {
     );
   }
 
+  if (tab === 'language') {
+    return (
+      <LanguageScreen
+        currentLanguage={preferences?.language || 'en'}
+        onSelectLanguage={app.handleSaveLanguage}
+        onBack={() => setTab('more')}
+      />
+    );
+  }
+
   if (tab === 'appearance') {
     return (
       <AppearanceScreen
@@ -511,12 +607,16 @@ function AppContent({ app, activateCloudRuntime }) {
 
   if (tab === 'export-data') {
     return (
-      <Suspense fallback={<main className="account-shell" role="status">Loading export tools…</main>}>
+      <Suspense fallback={<main className="account-shell" role="status">{t('Loading export tools…')}</main>}>
         <ExportDataScreen
           status={status}
+          accountEmail={auth?.user?.email}
+          accountUserId={auth?.user?.id || null}
+          isClearingData={isClearingData}
+          syncBusy={Boolean(sync?.busy)}
           onExportPdf={app.handleExportPdf}
-          onExportJson={app.handleExport}
-          onExportCsv={app.handleExportCsv}
+          onExportJson={handleExportJson}
+          onClearData={handleClearData}
           onBack={() => setTab('more')}
         />
       </Suspense>
@@ -525,7 +625,7 @@ function AppContent({ app, activateCloudRuntime }) {
 
   if (tab === 'restore-data') {
     return (
-      <Suspense fallback={<main className="account-shell" role="status">Loading restore tools…</main>}>
+      <Suspense fallback={<main className="account-shell" role="status">{t('Loading restore tools…')}</main>}>
         <RestoreDataScreen
           fileInputRef={app.fileInputRef}
           status={status}
@@ -547,15 +647,15 @@ function AppContent({ app, activateCloudRuntime }) {
   return (
     <div className="app-shell">
       <header className={`topbar ${tab === 'home' ? 'topbar-home' : ''}`}>
-        <h1>{tab === 'transactions' ? 'Transactions' : tab === 'analytics' ? 'Analytics' : tab === 'budget' ? 'Budget' : tab === 'more' ? 'More' : 'Home'}</h1>
+        <h1>{t(tab === 'transactions' ? 'Transactions' : tab === 'analytics' ? 'Analytics' : tab === 'budget' ? 'Budget' : tab === 'more' ? 'More' : 'Home')}</h1>
         {tab === 'home' ? (
           <div className="topbar-actions">
             <button
               type="button"
               className="more-button"
               onClick={() => setTab('more')}
-              aria-label="More options"
-              title="More"
+              aria-label={t('More options')}
+              title={t('More')}
             >
               <Ellipsis size={22} />
             </button>
@@ -570,8 +670,8 @@ function AppContent({ app, activateCloudRuntime }) {
                 app.setFocusBudgetAnalysis(true);
                 setTab('analytics');
               }}
-              aria-label="View budget analysis"
-              title="Budget analysis"
+              aria-label={t('View budget analysis')}
+              title={t('Budget analysis')}
             >
               <ChartNoAxesCombined size={22} strokeWidth={1.9} />
             </button>
@@ -583,8 +683,8 @@ function AppContent({ app, activateCloudRuntime }) {
               type="button"
               className="more-button notes-topbar-button"
               onClick={() => { setNotesUnlocked(false); setTab('notes'); }}
-              aria-label="Open notes"
-              title="Notes"
+              aria-label={t('Open notes')}
+              title={t('Notes')}
             >
               <Lightbulb size={21} strokeWidth={1.9} />
             </button>
@@ -630,9 +730,11 @@ function AppContent({ app, activateCloudRuntime }) {
               />
             )}
             {tab === 'analytics' && (
-              <Suspense fallback={<div className="loading-card" role="status">Loading analytics…</div>}>
+              <Suspense fallback={<div className="loading-card" role="status">{t('Loading analytics…')}</div>}>
                 <AnalyticsScreen
                   transactions={app.transactions}
+                  budgetHistory={app.budgetHistory}
+                  budgets={app.budgets}
                   totalBudgetPaisa={app.totalBudgetPaisa}
                   monthlyBudget={app.displayedBudget}
                   monthlyExpense={app.monthlyExpense}
@@ -684,6 +786,7 @@ function AppContent({ app, activateCloudRuntime }) {
                   setTab('cloud-sync');
                 }}
                 onOpenCurrency={() => setTab('currency')}
+                onOpenLanguage={() => setTab('language')}
                 onOpenAppearance={() => setTab('appearance')}
                 onOpenDateFormat={() => setTab('date-format')}
                 onOpenNotifications={() => setTab('notifications')}
@@ -699,7 +802,7 @@ function AppContent({ app, activateCloudRuntime }) {
         </AnimatePresence>
       </main>
 
-      <nav className="bottom-nav" aria-label="Main navigation">
+      <nav className="bottom-nav" aria-label={t('Main navigation')}>
         {navItems.map((name) => {
           const isActive = tab === name;
           return (
@@ -710,21 +813,13 @@ function AppContent({ app, activateCloudRuntime }) {
               onClick={() => handleNavClick(name)}
               aria-current={isActive ? 'page' : undefined}
             >
-              {isActive ? (
-                <motion.span
-                  layoutId="bottom-nav-indicator"
-                  className="nav-active-pill"
-                  transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-                  aria-hidden="true"
-                />
-              ) : null}
               <span className="nav-icon" aria-hidden="true">
                 {name === 'home' && <House size={20} strokeWidth={1.9} />}
                 {name === 'transactions' && <ArrowLeftRight size={20} strokeWidth={1.9} />}
                 {name === 'analytics' && <ChartNoAxesCombined size={20} strokeWidth={1.9} />}
                 {name === 'budget' && <WalletCards size={20} strokeWidth={1.9} />}
               </span>
-              <span>{name === 'home' ? 'Home' : name === 'transactions' ? 'Transactions' : name === 'analytics' ? 'Analytics' : 'Budget'}</span>
+              <span>{t(name === 'home' ? 'Home' : name === 'transactions' ? 'Transactions' : name === 'analytics' ? 'Analytics' : 'Budget')}</span>
             </button>
           );
         })}

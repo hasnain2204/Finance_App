@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { Check } from 'lucide-react';
 import { BackHeader, StatusMessage } from '../../components/ui';
 import { supportedCurrencies } from '../../lib/finance';
+import { useI18n } from '../../i18n';
 
 export function CurrencyScreen({ currentCurrency = 'PKR', onSelectCurrency, onBack }) {
+  const { t } = useI18n();
   const [selected, setSelected] = useState(currentCurrency.toUpperCase());
   const [status, setStatus] = useState({ type: 'idle', message: '' });
 
@@ -14,7 +16,7 @@ export function CurrencyScreen({ currentCurrency = 'PKR', onSelectCurrency, onBa
       if (result && result.error) {
         setStatus({ type: 'error', message: result.error });
       } else {
-        setStatus({ type: 'success', message: `Active currency changed to ${code}.` });
+        setStatus({ type: 'success', message: t('Active currency changed to {code}.', { code }) });
       }
     }
   };
@@ -25,10 +27,10 @@ export function CurrencyScreen({ currentCurrency = 'PKR', onSelectCurrency, onBa
 
       <section className="currency-screen-content">
         <p className="currency-screen-note">
-          Select your primary currency. All balances, transactions, and analytics throughout the app will format with this currency.
+          {t('Select your primary currency. All balances, transactions, and analytics throughout the app will format with this currency.')}
         </p>
 
-        <div className="currency-list" role="radiogroup" aria-label="Available currencies">
+        <div className="currency-list" role="radiogroup" aria-label={t('Available currencies')}>
           {supportedCurrencies.map((c) => {
             const isSelected = selected === c.code;
             return (
@@ -47,7 +49,7 @@ export function CurrencyScreen({ currentCurrency = 'PKR', onSelectCurrency, onBa
                       <strong className="currency-code">{c.code}</strong>
                       <span className="currency-symbol-badge">{c.symbol}</span>
                     </div>
-                    <span className="currency-name">{c.name} · {c.country}</span>
+                    <span className="currency-name">{t(c.name)} · {t(c.country)}</span>
                   </div>
                 </div>
                 {isSelected && (

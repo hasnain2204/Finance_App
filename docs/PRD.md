@@ -1,6 +1,6 @@
-# PWS V1 — Product Requirements Document (PRD)
+# PFA V1 — Product Requirements Document (PRD)
 
-**Product:** PWS — Personal Wallet & Spending  
+**Product:** PFA — Personal Finance App<br />
 **Version:** 1.0  
 **Document status:** Finalized product definition  
 **Release scope:** V1 / MVP  
@@ -16,13 +16,13 @@
 
 ## 1.1 Product overview
 
-PWS is a simple, offline-first personal finance application that helps individuals record income and expenses, understand their spending habits, manage budgets, and maintain control over their financial records.
+PFA is a simple, offline-first personal finance application that helps individuals record income and expenses, understand their spending habits, manage budgets, and maintain control over their financial records.
 
 The product is designed around one central principle:
 
 **A user should be able to manage personal finances quickly, reliably, and without depending on an internet connection or creating an account.**
 
-PWS provides five primary navigation areas:
+PFA provides five primary navigation areas:
 
 1. Home
 2. Transactions
@@ -50,7 +50,7 @@ Individuals often need a straightforward way to answer basic financial questions
 - Can I access my records when I am offline?
 - Can I recover my financial data if something goes wrong?
 
-PWS addresses these needs through transaction recording, financial summaries, spending analytics, budget tracking, and user-controlled data backup.
+PFA addresses these needs through transaction recording, financial summaries, spending analytics, budget tracking, and user-controlled data backup.
 
 **Product hypothesis:** A focused experience with low-friction transaction entry and understandable financial summaries can make consistent personal finance tracking easier.
 
@@ -101,7 +101,7 @@ These exclusions protect the product from unnecessary scope expansion.
 
 # 3. Target Users and User Needs
 
-PWS is intended for individual users who want to understand and manage their everyday finances.
+PFA is intended for individual users who want to understand and manage their everyday finances.
 
 ## 3.1 Primary user groups
 
@@ -168,7 +168,7 @@ These are representative product personas, not validated research profiles.
 
 ## 4.2 Sitemap
 
-PWS V1
+PFA V1
 
 - Home
   - Welcome / Setup
@@ -268,7 +268,7 @@ The MoSCoW framework is used to separate essential launch requirements from seco
 
 ### Purpose
 
-Allow users to start using PWS without complicated registration or unnecessary setup.
+Allow users to start using PFA without complicated registration or unnecessary setup.
 
 ### Requirements
 
@@ -808,9 +808,9 @@ The following scenarios describe the intended successful user experience. They a
 
 ## Scenario 01 — First-Time User
 
-**Goal:** Start using PWS without registration.
+**Goal:** Start using PFA without registration.
 
-1. User opens PWS.
+1. User opens PFA.
 2. Welcome / Setup appears.
 3. User optionally enters a name.
 4. User enters an opening balance or skips the field.
@@ -868,7 +868,7 @@ Example:
 
 ## Scenario 04 — Start With an Existing Balance
 
-**Goal:** Initialize PWS using money the user already has.
+**Goal:** Initialize PFA using money the user already has.
 
 Example:
 
@@ -960,7 +960,7 @@ Budget → Set Budget → Enter Amount → Save → Review Progress
 
 **Expected outcome:** The transaction is removed and Home, Analytics, and Budget reflect the updated data.
 
-## Scenario 11 — Use PWS Without Internet
+## Scenario 11 — Use PFA Without Internet
 
 **Goal:** Continue managing finances offline.
 
@@ -1220,7 +1220,7 @@ This section defines product-level data expectations. The final database schema 
 
 ## 12.2 Confirmed product decisions
 
-The following decisions have been supplied and approved for PWS V1:
+The following decisions have been supplied and approved for PFA V1:
 
 | Area | Final decision |
 |---|---|
@@ -1295,7 +1295,7 @@ These metrics should be introduced only with appropriate privacy consideration a
 
 # 15. Release Scope and Roadmap
 
-## Release 1 — PWS V1 MVP
+## Release 1 — PFA V1 MVP
 
 Deliver:
 
@@ -1342,7 +1342,7 @@ No cloud capability is required to declare the initial local-first MVP complete.
 
 # 16. MVP Release Acceptance Checklist
 
-PWS V1 should not be considered release-ready until the following conditions are met.
+PFA V1 should not be considered release-ready until the following conditions are met.
 
 ### Core functionality
 
@@ -1422,7 +1422,7 @@ These questions do not invalidate the approved core product definition. They sho
 
 # 18. Source of Truth and Reference Documents
 
-This PRD is derived primarily from the existing PWS Notion documentation.
+This PRD is derived primarily from the existing PFA Notion documentation.
 
 **Primary product source**  
 Finance App — Sitemap, user flows, first-time use, transaction management, budget, analytics, backup/restore, design constraints and scope exclusions.
@@ -1445,7 +1445,7 @@ https://www.figma.com/resource-library/product-requirements-document/
 
 # 19. Final Product Definition
 
-PWS V1 is an individual, PKR-based, offline-first personal finance application.
+PFA V1 is an individual, PKR-based, offline-first personal finance application.
 
 Its essential value is the ability to:
 

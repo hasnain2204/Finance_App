@@ -1,4 +1,5 @@
 import { defaultCategories, defaultPaymentMethods } from '../data/defaultData';
+import { getLocale } from '../i18n';
 import { addSyncIdentities, getSyncIdentityReport, isSyncId } from '../services/syncIdentity';
 import { enqueueRestoreDiff } from '../services/financeSyncQueue';
 
@@ -84,18 +85,22 @@ export function formatDate(value, dateFormat = 'DD MMM YYYY') {
 
   const day = String(date.getDate()).padStart(2, '0');
   const month = String(date.getMonth() + 1).padStart(2, '0');
-  const monthName = date.toLocaleDateString('en-GB', { month: 'short' });
-  const year = String(date.getFullYear());
+  const locale = getLocale();
+  const number = (value) => new Intl.NumberFormat(locale, { useGrouping: false }).format(value);
+  const localizedDay = number(Number(day));
+  const localizedMonth = number(Number(month));
+  const year = number(date.getFullYear());
+  const monthName = date.toLocaleDateString(locale, { month: 'short' });
 
   switch (dateFormatOptions.includes(dateFormat) ? dateFormat : 'DD MMM YYYY') {
     case 'DD/MM/YYYY':
-      return `${day}/${month}/${year}`;
+      return `${localizedDay.padStart(2, '0')}/${localizedMonth.padStart(2, '0')}/${year}`;
     case 'MM/DD/YYYY':
-      return `${month}/${day}/${year}`;
+      return `${localizedMonth.padStart(2, '0')}/${localizedDay.padStart(2, '0')}/${year}`;
     case 'YYYY-MM-DD':
-      return `${year}-${month}-${day}`;
+      return `${year}-${localizedMonth.padStart(2, '0')}-${localizedDay.padStart(2, '0')}`;
     default:
-      return `${day} ${monthName} ${year}`;
+      return `${localizedDay.padStart(2, '0')} ${monthName} ${year}`;
   }
 }
 
@@ -138,27 +143,32 @@ export function formatWeeklyChartAxisLabel(isoDate, previousIsoDate = null) {
     : null;
 
   if (prevMonth === null || month !== prevMonth) {
-    const monthShort = dateObj.toLocaleDateString('en-GB', { month: 'short' });
-    return `${day} ${monthShort}`;
+    const locale = getLocale();
+    const monthShort = dateObj.toLocaleDateString(locale, { month: 'short' });
+    const localizedDay = new Intl.NumberFormat(locale, { useGrouping: false }).format(day);
+    return `${localizedDay} ${monthShort}`;
   }
-  return String(day);
+  return new Intl.NumberFormat(getLocale(), { useGrouping: false }).format(day);
 }
 
 export function buildWeeklyBalanceTrend({
   transactions = [],
   budgetHistory = [],
   budgets = [],
-  endDate = new Date()
+  endDate = new Date(),
+  dayCount = 7
 } = {}) {
-  const days = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate() - (6 - index));
+  const count = Math.max(1, Math.floor(Number(dayCount) || 7));
+  const days = Array.from({ length: count }, (_, index) => {
+    const date = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate() - (count - index - 1));
     return { date, isoDate: getLocalDateString(date), expenses: 0 };
   });
 
+  const dailyExpenseTotals = new Map();
   for (const transaction of transactions) {
     if (transaction.type !== 'expense' || !transaction.date) continue;
-    const day = days.find((item) => item.isoDate === transaction.date);
-    if (day) day.expenses += Number(transaction.amount || 0);
+    const amount = Number(transaction.amount || 0);
+    dailyExpenseTotals.set(transaction.date, (dailyExpenseTotals.get(transaction.date) || 0) + amount);
   }
 
   const validBudgetEntries = [...budgetHistory].filter(
@@ -168,41 +178,66 @@ export function buildWeeklyBalanceTrend({
   const hasOverallLegacy = budgets.some((b) => b.categoryId === 'overall');
   const hasIncome = transactions.some((tx) => tx.type === 'income');
   const hasBalanceData = hasBudgetHistory || hasOverallLegacy || hasIncome;
-
+  const buildTimeline = (records, amountFor) => {
+    let undatedTotal = 0;
+    const datedRecords = [];
+    for (const record of records) {
+      const amount = amountFor(record);
+      if (!record.date) undatedTotal += amount;
+      else datedRecords.push({ date: record.date, amount });
+    }
+    datedRecords.sort((a, b) => a.date.localeCompare(b.date));
+    return { undatedTotal, datedRecords };
+  };
+  const budgetTimeline = buildTimeline(validBudgetEntries, (entry) => fromPaisa(Number(entry.amount || 0)));
+  const incomeTimeline = buildTimeline(
+    transactions.filter((tx) => tx.type === 'income'),
+    (transaction) => Number(transaction.amount || 0)
+  );
+  const expenseTimeline = buildTimeline(
+    transactions.filter((tx) => tx.type === 'expense'),
+    (transaction) => Number(transaction.amount || 0)
+  );
   const overallLegacyBudget = budgets.find((b) => b.id === 'budget-all-overall' || b.categoryId === 'overall');
   const legacyDepositAmount = !hasBudgetHistory && hasOverallLegacy
     ? fromPaisa(Number(overallLegacyBudget?.amount || 0))
     : 0;
 
+  let budgetIndex = 0;
+  let incomeIndex = 0;
+  let expenseIndex = 0;
+  let cumulativeBudget = budgetTimeline.undatedTotal;
+  let cumulativeIncome = incomeTimeline.undatedTotal;
+  let cumulativeExpenses = expenseTimeline.undatedTotal;
+
   return days.map((day) => {
+    while (budgetIndex < budgetTimeline.datedRecords.length && budgetTimeline.datedRecords[budgetIndex].date <= day.isoDate) {
+      cumulativeBudget += budgetTimeline.datedRecords[budgetIndex].amount;
+      budgetIndex += 1;
+    }
+    while (incomeIndex < incomeTimeline.datedRecords.length && incomeTimeline.datedRecords[incomeIndex].date <= day.isoDate) {
+      cumulativeIncome += incomeTimeline.datedRecords[incomeIndex].amount;
+      incomeIndex += 1;
+    }
+    while (expenseIndex < expenseTimeline.datedRecords.length && expenseTimeline.datedRecords[expenseIndex].date <= day.isoDate) {
+      cumulativeExpenses += expenseTimeline.datedRecords[expenseIndex].amount;
+      expenseIndex += 1;
+    }
+
     if (!hasBalanceData) {
       return {
         date: day.date,
         isoDate: day.isoDate,
-        expenses: day.expenses,
+        expenses: dailyExpenseTotals.get(day.isoDate) || 0,
         remainingBalance: null
       };
     }
 
-    const depositsUpToDay = hasBudgetHistory
-      ? validBudgetEntries
-          .filter((entry) => !entry.date || entry.date <= day.isoDate)
-          .reduce((sum, entry) => sum + fromPaisa(Number(entry.amount || 0)), 0)
-      : legacyDepositAmount;
-
-    const incomeUpToDay = transactions
-      .filter((tx) => tx.type === 'income' && (!tx.date || tx.date <= day.isoDate))
-      .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-
-    const expensesUpToDay = transactions
-      .filter((tx) => tx.type === 'expense' && (!tx.date || tx.date <= day.isoDate))
-      .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-
     return {
       date: day.date,
       isoDate: day.isoDate,
-      expenses: day.expenses,
-      remainingBalance: depositsUpToDay + incomeUpToDay - expensesUpToDay
+      expenses: dailyExpenseTotals.get(day.isoDate) || 0,
+      remainingBalance: (hasBudgetHistory ? cumulativeBudget : legacyDepositAmount) + cumulativeIncome - cumulativeExpenses
     };
   });
 }
@@ -262,7 +297,7 @@ export function formatCurrency(value, currency) {
   const activeCurrency = (currency || currentGlobalCurrency || 'PKR').toUpperCase();
   const meta = currencyMap[activeCurrency] || { symbol: activeCurrency };
 
-  const formatted = new Intl.NumberFormat('en-PK', {
+  const formatted = new Intl.NumberFormat(getLocale(), {
     maximumFractionDigits: 2
   }).format(numericValue);
 
@@ -489,6 +524,61 @@ const backupCollectionNames = [
 
 function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function validateBackupNotes(data) {
+  const fields = ['notes', 'noteRevisions', 'noteTemplates'];
+  const hasNotesData = fields.some((field) => Object.prototype.hasOwnProperty.call(data, field));
+  if (!hasNotesData) return null;
+  if (!fields.every((field) => Array.isArray(data[field]))) {
+    throw new Error('Backup Notes, Note history, and Note templates must all be present as arrays.');
+  }
+
+  const notes = data.notes;
+  const noteIds = new Set();
+  for (const note of notes) {
+    if (
+      !isRecord(note) ||
+      typeof note.id !== 'string' || !note.id.trim() || noteIds.has(note.id) ||
+      typeof note.title !== 'string' || typeof note.body !== 'string' ||
+      typeof note.updatedAt !== 'string' || Number.isNaN(new Date(note.updatedAt).getTime())
+    ) {
+      throw new Error('Backup Notes contain an invalid record.');
+    }
+    noteIds.add(note.id);
+  }
+
+  const revisionIds = new Set();
+  for (const revision of data.noteRevisions) {
+    if (
+      !isRecord(revision) ||
+      typeof revision.id !== 'string' || !revision.id.trim() || revisionIds.has(revision.id) ||
+      typeof revision.noteId !== 'string' || typeof revision.title !== 'string' ||
+      typeof revision.body !== 'string' || typeof revision.createdAt !== 'string' ||
+      Number.isNaN(new Date(revision.createdAt).getTime())
+    ) {
+      throw new Error('Backup Note history contains an invalid record.');
+    }
+    revisionIds.add(revision.id);
+  }
+
+  const templateIds = new Set();
+  for (const template of data.noteTemplates) {
+    if (
+      !isRecord(template) ||
+      typeof template.id !== 'string' || !template.id.trim() || templateIds.has(template.id) ||
+      typeof template.name !== 'string' || !template.name.trim()
+    ) {
+      throw new Error('Backup Note templates contain an invalid record.');
+    }
+    templateIds.add(template.id);
+  }
+
+  return {
+    notes: notes.map((note) => ({ ...note })),
+    noteRevisions: data.noteRevisions.map((revision) => ({ ...revision })),
+    noteTemplates: data.noteTemplates.map((template) => ({ ...template }))
+  };
 }
 
 function isValidDateString(value) {
@@ -820,6 +910,8 @@ export function normalizeBackupData(backup) {
     skippedIncomeCount: backup.transactions.filter((transaction) => transaction.type === 'income').length,
     warnings
   };
+  const noteBackup = validateBackupNotes(backup);
+  if (noteBackup) Object.assign(normalized, noteBackup);
   if (hasSyncIdentity) {
     normalized.syncIdentityReport = getSyncIdentityReport({
       transactions,
@@ -890,7 +982,7 @@ export async function restoreBackupData(database, backup) {
   return data.syncIdentityReport;
 }
 
-export function buildBackupPayload(data) {
+export function buildBackupPayload(data, { includeNotes = true } = {}) {
   if (
     !isRecord(data) ||
     backupCollectionNames.some((collection) => !Array.isArray(data[collection])) ||
@@ -911,6 +1003,13 @@ export function buildBackupPayload(data) {
       }
     }
   }
+  const noteBackup = includeNotes
+    ? validateBackupNotes({
+        notes: data.notes || [],
+        noteRevisions: data.noteRevisions || [],
+        noteTemplates: data.noteTemplates || []
+      })
+    : null;
   const seenSyncIds = new Set();
   for (const collection of backupCollectionNames) {
     for (const record of data[collection]) {
@@ -920,8 +1019,13 @@ export function buildBackupPayload(data) {
       seenSyncIds.add(record.syncId);
     }
   }
+  const financeData = { ...data };
+  delete financeData.notes;
+  delete financeData.noteRevisions;
+  delete financeData.noteTemplates;
   return JSON.stringify({
-    ...data,
+    ...financeData,
+    ...(noteBackup || {}),
     version: 4,
     exportedAt: new Date().toISOString()
   }, null, 2);
@@ -938,6 +1042,15 @@ export function filterTransactionsByRange(transactions = [], rangeKey = 'this-mo
   if (rangeKey === 'this-month') {
     return transactions
       .filter((tx) => tx.date?.startsWith(currentMonthStr))
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  }
+
+  if (rangeKey === 'week') {
+    const weekStart = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - 6);
+    const weekStartStr = getLocalDateString(weekStart);
+    const endDateStr = getLocalDateString(ref);
+    return transactions
+      .filter((tx) => tx.date >= weekStartStr && tx.date <= endDateStr)
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   }
 

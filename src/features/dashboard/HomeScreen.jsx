@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Plus, Zap } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import {
   calculateFinanceDashboard,
   calculateSpendingVelocity,
@@ -9,6 +9,7 @@ import {
 import { Panel, PanelHeader, EmptyState } from '../../components/ui';
 import { HistoryItem } from '../transactions/HistoryItem';
 import { WeeklyTrendChart } from './WeeklyTrendChart';
+import { useI18n } from '../../i18n';
 
 export function HomeScreen({
   preferences,
@@ -25,9 +26,9 @@ export function HomeScreen({
   onOpenTransactions,
   onOpenTransaction
 }) {
+  const { t, locale } = useI18n();
   const heroRef = useRef(null);
   const dockRef = useRef(null);
-  const dockButtonRef = useRef(null);
   const isDockVisibleRef = useRef(false);
 
   useEffect(() => {
@@ -40,9 +41,6 @@ export function HomeScreen({
       if (dockNode) {
         dockNode.classList.toggle('is-visible', visible);
         dockNode.setAttribute('aria-hidden', visible ? 'false' : 'true');
-      }
-      if (dockButtonRef.current) {
-        dockButtonRef.current.tabIndex = visible ? 0 : -1;
       }
     };
 
@@ -91,8 +89,8 @@ export function HomeScreen({
   }, [transactions, monthlyExpense, displayedBudget]);
 
   const budgetUsedPercent = displayedBudget && displayedBudget > 0
-    ? Math.min(100, Math.round((monthlyExpense / displayedBudget) * 100))
-    : 0;
+    ? Math.round((monthlyExpense / displayedBudget) * 100)
+    : null;
   const isOverBudget = Boolean(displayedBudget && displayedBudget > 0 && monthlyExpense > displayedBudget);
 
   return (
@@ -102,11 +100,11 @@ export function HomeScreen({
         className="compact-hero-dock"
         aria-hidden="true"
       >
-        <div className="compact-sticky-stats" aria-label="Pinned balance summary">
+        <div className="compact-sticky-stats" aria-label={t('Pinned balance summary')}>
           <div className="compact-stat-item">
-            <span className="compact-stat-label">Available</span>
+            <span className="compact-stat-label">{t('Available')}</span>
             {availableBalance === null ? (
-              <strong className="compact-stat-value">Not set</strong>
+              <strong className="compact-stat-value">{t('Not set')}</strong>
             ) : (
               <strong className={`compact-stat-value ${availableBalance < 0 ? 'expense' : ''}`}>
                 {formatCurrency(availableBalance)}
@@ -115,48 +113,44 @@ export function HomeScreen({
           </div>
           <div className="compact-stat-divider" aria-hidden="true" />
           <div className="compact-stat-item">
-            <span className="compact-stat-label">Budget</span>
+            <span className="compact-stat-label">{t('Budget')}</span>
             <strong className="compact-stat-value">
-              {displayedBudget === null ? 'Not set' : formatCurrency(displayedBudget)}
+              {displayedBudget === null ? t('Not set') : formatCurrency(displayedBudget)}
             </strong>
           </div>
           <div className="compact-stat-divider" aria-hidden="true" />
           <div className="compact-stat-item">
-            <span className="compact-stat-label">Expenses</span>
+            <span className="compact-stat-label">{t('Expenses')}</span>
             <strong className="compact-stat-value">
               {formatCurrency(monthlyExpense)}
             </strong>
           </div>
+          <div className="compact-stat-divider" aria-hidden="true" />
+          <div className="compact-stat-item">
+            <span className="compact-stat-label">{t('Usage')}</span>
+            <strong className="compact-stat-value">
+              {budgetUsedPercent === null ? '—' : `${budgetUsedPercent}%`}
+            </strong>
+          </div>
         </div>
-        <button
-          ref={dockButtonRef}
-          type="button"
-          className="compact-dock-add"
-          onClick={onOpenAddExpense}
-          tabIndex={-1}
-          aria-label="Quick add transaction"
-          title="Add Transaction"
-        >
-          <Plus size={16} />
-        </button>
       </div>
 
       <section className="home-heading-meta">
-        <h2>{`${getSmartGreeting()}, ${preferences?.name || 'User'}`}</h2>
-        <p>{new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+        <h2>{`${t(getSmartGreeting())}, ${preferences?.name || t('User')}`}</h2>
+        <p>{new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
       </section>
 
       <section
         ref={heroRef}
         className="hero-panel home-summary-card"
-        aria-label="Financial summary overview"
+        aria-label={t('Financial summary overview')}
       >
         <div className="expanded-hero-content">
           <div className="home-balance">
-            <span>Available balance</span>
+            <span>{t('Available balance')}</span>
             {availableBalance === null ? (
               <button type="button" className="home-budget-prompt" onClick={onOpenBudget}>
-                Add to budget
+                {t('Add to budget')}
               </button>
             ) : (
               <strong className={availableBalance < 0 ? 'expense' : ''}>
@@ -167,44 +161,32 @@ export function HomeScreen({
 
           <div className="home-summary-metrics">
             <div className="home-summary-metric home-budget-metric">
-              <span>Budget</span>
-              <strong>{displayedBudget === null ? 'Not set' : formatCurrency(displayedBudget)}</strong>
+              <span>{t('Budget')}</span>
+              <strong>{displayedBudget === null ? t('Not set') : formatCurrency(displayedBudget)}</strong>
             </div>
             <div className="home-summary-metric home-expense-metric">
-              <span>Total expenses</span>
+              <span>{t('Total expenses')}</span>
               <strong>{formatCurrency(monthlyExpense)}</strong>
+            </div>
+            <div className="home-summary-metric home-usage-metric">
+              <span>{t('Budget usage')}</span>
+              <strong className={isOverBudget ? 'expense' : ''}>
+                {budgetUsedPercent === null ? '—' : `${budgetUsedPercent}%`}
+              </strong>
             </div>
           </div>
 
-          {displayedBudget !== null && displayedBudget > 0 ? (
-            <div className="home-budget-progress-wrap" aria-label="Monthly budget progress">
-              <div className="home-budget-progress-header">
-                <span>Monthly budget usage</span>
-                <strong className={isOverBudget ? 'expense' : ''}>{budgetUsedPercent}%</strong>
-              </div>
-              <div className={`home-budget-progress-track ${isOverBudget ? 'is-over' : ''}`}>
-                <span
-                  className="home-budget-progress-fill"
-                  style={{ transform: `scaleX(${budgetUsedPercent / 100})` }}
-                />
-              </div>
-            </div>
-          ) : null}
-
-          <div className="home-velocity-card" aria-label="Spending pace and projection">
+          <div className="home-velocity-card" aria-label={t('Spending pace and projection')}>
             <div className="home-velocity-row">
-              <span className="home-velocity-label">
-                <Zap size={13} className="home-velocity-icon" /> Daily Pace
-              </span>
-              <span className={`status-pill ${velocity.status}`}>{velocity.label}</span>
+              <span className={`status-pill ${velocity.status}`}>{t(velocity.label)}</span>
             </div>
             <div className="home-velocity-metrics">
-              <strong>{formatCurrency(velocity.dailyAverage)} <small>/ day</small></strong>
-              <span>{velocity.message}</span>
+              <strong>{formatCurrency(velocity.dailyAverage)} <small>{t('/ day')}</small></strong>
+              <span>{t(velocity.message)}</span>
             </div>
             {velocity.safeDailyLimit !== null && velocity.safeDailyLimit > 0 ? (
               <div className="home-velocity-safe-limit">
-                Safe Daily Limit: <strong>{formatCurrency(velocity.safeDailyLimit)}</strong> / day
+                {t('Safe Daily Limit')}: <strong>{formatCurrency(velocity.safeDailyLimit)}</strong> {t('/ day')}
               </div>
             ) : null}
           </div>
@@ -214,27 +196,34 @@ export function HomeScreen({
             className="primary-action full hero-add-button"
             onClick={onOpenAddExpense}
           >
-            <Plus size={16} /> Add Transaction
+            <Plus size={16} /> {t('Add Transaction')}
           </button>
         </div>
       </section>
 
       <Panel className="home-chart-card">
         <PanelHeader>
-          <h2>Weekly Analysis</h2>
+          <h2>{t('Weekly Analysis')}</h2>
         </PanelHeader>
-        <WeeklyTrendChart weeklySpending={weeklySpending} dateFormat={preferences?.dateFormat} />
+        <WeeklyTrendChart
+          weeklySpending={weeklySpending}
+          dateFormat={preferences?.dateFormat}
+          showSelectedDate={false}
+          showReadoutMetrics={false}
+          showMetricLabels={false}
+          showLegendLabels
+        />
       </Panel>
 
       <Panel className="home-recent-card">
         <PanelHeader>
-          <h2>Recent transactions</h2>
-          <button type="button" className="link-button" onClick={onOpenTransactions}>View All</button>
+          <h2>{t('Recent transactions')}</h2>
+          <button type="button" className="link-button" onClick={onOpenTransactions}>{t('View All')}</button>
         </PanelHeader>
 
         <div className="transaction-list compact">
           {transactionHistory.length === 0 ? (
-            <EmptyState>No transactions yet.</EmptyState>
+            <EmptyState>{t('No transactions yet.')}</EmptyState>
           ) : (
             transactionHistory.slice(0, 4).map((entry) => (
               <HistoryItem

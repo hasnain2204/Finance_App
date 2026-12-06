@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Sun, Moon, Smartphone } from 'lucide-react';
 import { BackHeader, StatusMessage } from '../../components/ui';
+import { useI18n } from '../../i18n';
 
 export function AppearanceScreen({
   currentTheme,
@@ -8,6 +9,7 @@ export function AppearanceScreen({
   onSaveAppearance,
   onBack
 }) {
+  const { t } = useI18n();
   // Resolve initial theme: support both currentTheme string ('system' | 'light' | 'dark') and isLightMode boolean
   const initialTheme = currentTheme !== undefined
     ? currentTheme
@@ -51,7 +53,7 @@ export function AppearanceScreen({
         const label = themeId === 'system' ? 'System Adaptive' : (themeId === 'light' ? 'Light' : 'Dark');
         setStatus({
           type: 'success',
-          message: `${label} theme applied and saved.`
+          message: t('{label} theme applied and saved.', { label: t(label) })
         });
       }
     }
@@ -63,10 +65,10 @@ export function AppearanceScreen({
 
       <section className="appearance-screen-content">
         <p className="settings-screen-note">
-          Customize how PWS appears on your device. Choose between light, dark, or system adaptive mode to match your device settings automatically.
+          {t('Customize how PFA appears on your device. Choose between light, dark, or system adaptive mode to match your device settings automatically.')}
         </p>
 
-        <div className="appearance-toggle-group" role="radiogroup" aria-label="Appearance options">
+        <div className="appearance-toggle-group" role="radiogroup" aria-label={t('Appearance options')}>
           {themeOptions.map((opt) => {
             const isSelected = selectedTheme === opt.id ||
               (opt.id === 'light' && selectedTheme === true) ||
@@ -81,14 +83,14 @@ export function AppearanceScreen({
                 onClick={() => handleSelectMode(opt.id)}
                 role="radio"
                 aria-checked={isSelected}
-                aria-label={opt.ariaLabel}
+                aria-label={t(opt.ariaLabel)}
               >
                 <div className={`appearance-toggle-icon-box is-${opt.id}`} aria-hidden="true">
                   <Icon size={20} strokeWidth={2.2} />
                 </div>
                 <div className="appearance-toggle-copy">
-                  <strong className="appearance-toggle-title">{opt.title}</strong>
-                  <span className="appearance-toggle-subtitle">{opt.subtitle}</span>
+                  <strong className="appearance-toggle-title">{t(opt.title)}</strong>
+                  <span className="appearance-toggle-subtitle">{t(opt.subtitle)}</span>
                 </div>
                 <div className="themed-radio-outer" aria-hidden="true">
                   {isSelected && <div className="themed-radio-inner" />}

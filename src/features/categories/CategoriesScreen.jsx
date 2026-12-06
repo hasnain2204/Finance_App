@@ -1,4 +1,5 @@
 import { NamedEntityManager } from '../../components/ui';
+import { useI18n } from '../../i18n';
 
 export function CategoriesScreen({
   categories,
@@ -20,6 +21,7 @@ export function CategoriesScreen({
   onSelectDefault,
   onReorder
 }) {
+  const { t } = useI18n();
   return (
     <NamedEntityManager
       title="Categories"
@@ -45,7 +47,7 @@ export function CategoriesScreen({
       deleteTitle="Delete Category?"
       deleteDescription={
         categoryToDelete
-          ? `Delete “${categoryToDelete.name}”? Any transactions or budgets using this category will be changed to General.`
+          ? t('Delete “{name}”? Any transactions or budgets using this category will be changed to General.', { name: categoryToDelete.name })
           : ''
       }
       nameLabel="Category Name"

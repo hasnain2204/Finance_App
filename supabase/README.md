@@ -82,9 +82,23 @@ WHERE n.nspname = 'public'
 ORDER BY p.proname;
 ```
 
+## Apply account-scoped finance clear migration
+
+After applying Phase 5, apply [`migrations/20261207000100_account_scoped_finance_clear.sql`](./migrations/20261207000100_account_scoped_finance_clear.sql) followed by [`migrations/20261207000200_harden_account_finance_clear.sql`](./migrations/20261207000200_harden_account_finance_clear.sql). If the earlier no-argument clear migration was already applied, apply migration `20261207000200` to remove that entry point and install the hardened signature. The final RPC is `pws_clear_finance_data(p_expected_user_id uuid)`: SQL rejects unless the argument exactly matches `auth.uid()`. It deletes only that user's six finance collections and private sync-operation ledger, and does not delete the Auth account.
+
+Verify that the UUID-signature function is executable by `authenticated` and not by `anon` or `PUBLIC`, and that no zero-argument overload remains, before deploying the client that exposes the clear action. The RPC must be deployed before that client version; an absent function fails closed in the UI.
+
+The Export Data clear confirmation also clears and reseeds finance data and local Notes/history/templates on the device where it is initiated, disables sync there, and discards that device's sync queues, conflicts, and cursor state. A device bound to another account, or an account clear with active foreign/unbound queued changes, is rejected before deleting anything. Notes have no cloud table or account owner. Other devices are not remotely wiped. Their local finance rows and sync state remain; if a user later resumes sync or performs a new merge on one of those devices, its local copy may be reconciled or uploaded to the account again. The clear confirmation discloses this limitation.
+
+PIN, app-lock, and biometric settings are device-local security state. They are intentionally preserved by clear and omitted from JSON backups; the Export Data confirmation says so.
+
+Signed-out JSON backups include local Notes, Note history, and templates. A signed-in, account-bound JSON backup contains finance/preferences only and omits those untagged local Notes fields. Existing/older backups without Notes fields continue to leave Notes on the restoring device unchanged.
+
+Cloudflare is configured for static assets, not a server-side RPC proxy. Apply the Supabase SQL migration separately, then build and deploy the updated static frontend (for example through the existing Cloudflare Pages/Workers static-assets deployment). No service-role key or backend secret is used by the client.
+
 ## Security and verification status
 
 - RLS is the database boundary; the publishable key itself does not protect records. The SQL migration grants authenticated users only their permitted operations, and policies bind every row to `auth.uid()`.
 - `user_id` and `sync_id` are not updateable by normal authenticated clients. The migration also restricts updates to data columns, while an update trigger maintains `updated_at`.
 - Do not add service-role credentials to `.env.local`, any `VITE_*` variable, source code, or a shipped Android build.
-- The local workspace currently has no `.env.local`, project URL, publishable key, or Supabase CLI project configuration. Live RPC, RLS, and two-device tests are therefore pending. Do not treat this foundation as production-verified until the Dashboard and disposable-account checks above pass.
+- The local workspace has `.env.local` configured with the project URL and browser-safe publishable key; `.env.local` is ignored by Git. This confirms local client configuration only, not that any live RPC has stored data. Live RPC, RLS, and two-device tests are still pending. Configure the same `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as Cloudflare build-time variables; local `.env.local` values are not automatically included in a Cloudflare deployment. Do not treat this foundation as production-verified until the Dashboard and disposable-account checks above pass.

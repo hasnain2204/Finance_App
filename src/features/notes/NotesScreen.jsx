@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { ConfirmDialog, EmptyState } from '../../components/ui';
 import { notesRepository } from '../../services/notesRepository';
+import { getLocale, useI18n } from '../../i18n';
 const NoteEditor = lazy(() => import('./NoteEditor').then((module) => ({ default: module.NoteEditor })));
 const SketchPad = lazy(() => import('./SketchPad').then((module) => ({ default: module.SketchPad })));
 
@@ -20,10 +21,10 @@ function notePreview(body, maxWords = 60) {
 const noteColors = ['default', 'green', 'blue', 'yellow', 'pink', 'purple'];
 const labelColors = ['green', 'blue', 'yellow', 'pink', 'purple'];
 
-function formatUpdatedAt(value) {
+function formatUpdatedAt(value, locale = getLocale()) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }
 
 const builtInTemplates = [
@@ -54,6 +55,7 @@ const builtInTemplates = [
 ];
 
 export function NotesScreen({ onBack, repository = notesRepository }) {
+  const { t, locale } = useI18n();
   const [notes, setNotes] = useState([]);
   const notesRef = useRef([]);
   const [selectedNoteId, setSelectedNoteId] = useState(null);
@@ -91,7 +93,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
       setTrash(repository.listTrash());
       setTemplates([...builtInTemplates, ...repository.listTemplates()]);
     } catch (loadError) {
-      setError(loadError?.message || 'Saved notes could not be loaded.');
+      setError(t(loadError?.message || 'Saved notes could not be loaded.'));
     } finally {
       setIsLoading(false);
     }
@@ -133,7 +135,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
       setError('');
       return true;
     } catch (saveError) {
-      setError(saveError?.message || 'Your note could not be saved.');
+      setError(t(saveError?.message || 'Your note could not be saved.'));
       return false;
     }
   };
@@ -165,7 +167,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
 
   const addAttachment = (attachment) => {
     if (attachment.data.length > 1_000_000) {
-      setError('This attachment is too large for local notes. Choose a file under 750 KB.');
+      setError(t('This attachment is too large for local notes. Choose a file under 750 KB.'));
       return false;
     }
     const currentNote = notesRef.current.find((note) => note.id === selectedNote.id) || selectedNote;
@@ -188,11 +190,11 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
     event.target.value = '';
     for (const file of files) {
       if (!file.type.startsWith('image/') && !file.type.startsWith('audio/') && file.type !== 'application/pdf') {
-        setError(`${file.name} is not a supported image, audio recording, or PDF.`);
+        setError(t('{name} is not a supported image, audio recording, or PDF.', { name: file.name }));
         continue;
       }
       if (file.size > 750 * 1024) {
-        setError(`${file.name} is too large. Attachments must be under 750 KB.`);
+        setError(t('{name} is too large. Attachments must be under 750 KB.', { name: file.name }));
         continue;
       }
       try {
@@ -205,7 +207,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
         });
         if (!saved) continue;
       } catch (attachmentError) {
-        setError(attachmentError?.message || 'The attachment could not be added.');
+        setError(t(attachmentError?.message || 'The attachment could not be added.'));
       }
     }
   };
@@ -217,7 +219,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia || !globalThis.MediaRecorder) {
-      setError('Audio recording is not supported in this browser.');
+      setError(t('Audio recording is not supported in this browser.'));
       return;
     }
     try {
@@ -227,7 +229,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
       recorder.ondataavailable = (event) => {
         if (event.data.size) chunks.push(event.data);
       };
-      recorder.onerror = () => setError('Audio recording failed. Check microphone permissions and try again.');
+      recorder.onerror = () => setError(t('Audio recording failed. Check microphone permissions and try again.'));
       recorder.onstop = async () => {
         stream.getTracks().forEach((track) => track.stop());
         setIsRecording(false);
@@ -236,13 +238,13 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
         try {
           addAttachment({
             id: createNoteId(),
-            name: `Audio recording ${new Date().toLocaleString()}`,
+            name: t('Audio recording {date}', { date: new Date().toLocaleString(locale) }),
             type: blob.type,
             data: await readFileAsDataUrl(blob),
             createdAt: new Date().toISOString()
           });
         } catch (recordingError) {
-          setError(recordingError?.message || 'The recording could not be saved.');
+          setError(t(recordingError?.message || 'The recording could not be saved.'));
         }
       };
       recorderRef.current = recorder;
@@ -253,14 +255,14 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
       }, 60_000);
       setError('');
     } catch (recordingError) {
-      setError(recordingError?.message || 'Microphone access was denied or unavailable.');
+      setError(t(recordingError?.message || 'Microphone access was denied or unavailable.'));
     }
   };
 
   const transcribeVoice = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      setError('Voice transcription is not supported in this browser.');
+      setError(t('Voice transcription is not supported in this browser.'));
       return;
     }
     const recognition = new SpeechRecognition();
@@ -269,14 +271,14 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
       const text = Array.from(event.results).map((result) => result[0].transcript).join(' ').trim();
       if (text) updateNote({ body: [selectedNote.body, text].filter(Boolean).join('\n'), content: null });
     };
-    recognition.onerror = () => setError('Voice transcription failed. Check microphone permissions and try again.');
+    recognition.onerror = () => setError(t('Voice transcription failed. Check microphone permissions and try again.'));
     recognition.start();
   };
 
   const saveSketch = (data) => {
     const saved = addAttachment({
       id: createNoteId(),
-      name: `Sketch ${new Date().toLocaleString()}.png`,
+      name: t('Sketch {date}.png', { date: new Date().toLocaleString(locale) }),
       type: 'image/png',
       data,
       createdAt: new Date().toISOString()
@@ -315,7 +317,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
       setShowDeleteConfirm(false);
       setError('');
     } catch (deleteError) {
-      setError(deleteError?.message || 'The note could not be deleted.');
+      setError(t(deleteError?.message || 'The note could not be deleted.'));
       setShowDeleteConfirm(false);
     }
   };
@@ -330,7 +332,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
       }
       setError('');
     } catch (restoreError) {
-      setError(restoreError?.message || 'The note could not be restored.');
+      setError(t(restoreError?.message || 'The note could not be restored.'));
     }
   };
 
@@ -343,7 +345,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
         const pdf = new jsPDF();
         let y = 20;
         pdf.setFontSize(18);
-        pdf.text(selectedNote.title || 'Untitled note', 18, y);
+        pdf.text(selectedNote.title || t('Untitled note'), 18, y);
         pdf.setFontSize(11);
         for (const line of pdf.splitTextToSize(text, 174)) {
           y += 6;
@@ -353,11 +355,11 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
           }
           pdf.text(line, 18, y);
         }
-        pdf.save(`${selectedNote.title.trim() || 'note'}.pdf`);
+        pdf.save(`${selectedNote.title.trim() || t('note')}.pdf`);
         setShowDownloadOptions(false);
         return;
       } catch (exportError) {
-        setError(exportError?.message || 'The PDF could not be created.');
+        setError(t(exportError?.message || 'The PDF could not be created.'));
         return;
       }
     }
@@ -365,7 +367,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${selectedNote.title.trim() || 'note'}.txt`;
+    link.download = `${selectedNote.title.trim() || t('note')}.txt`;
     link.click();
     URL.revokeObjectURL(url);
     setShowDownloadOptions(false);
@@ -377,7 +379,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
       setShowHistory((current) => !current);
       setError('');
     } catch (historyError) {
-      setError(historyError?.message || 'Note history could not be loaded.');
+      setError(t(historyError?.message || 'Note history could not be loaded.'));
     }
   };
 
@@ -387,7 +389,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
   };
 
   const createTemplate = () => {
-    const name = window.prompt('Name this template');
+    const name = window.prompt(t('Name this template'));
     if (!name?.trim()) return;
     try {
       const template = {
@@ -401,7 +403,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
       setTemplates([...builtInTemplates, ...repository.listTemplates()]);
       setError('');
     } catch (templateError) {
-      setError(templateError?.message || 'The template could not be saved.');
+      setError(t(templateError?.message || 'The template could not be saved.'));
     }
   };
 
@@ -415,7 +417,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
 
   if (selectedNote && showSketch) {
     return (
-      <Suspense fallback={<main className="notes-sketch-page"><p role="status">Opening sketch pad…</p></main>}>
+      <Suspense fallback={<main className="notes-sketch-page"><p role="status">{t('Opening sketch pad…')}</p></main>}>
         <SketchPad onSave={saveSketch} />
       </Suspense>
     );
@@ -425,7 +427,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
     return (
       <main className="notes-shell">
         <header className="notes-editor-header">
-          <button type="button" className="back-button" onClick={() => setSelectedNoteId(null)} aria-label="Back to notes">
+          <button type="button" className="back-button" onClick={() => setSelectedNoteId(null)} aria-label={t('Back to notes')}>
             <ArrowLeft size={22} />
           </button>
           <div className="topbar-actions">
@@ -437,9 +439,9 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
                   handleRestore(selectedNote);
                   setSelectedNoteId(null);
                 }}
-                aria-label="Restore note"
+                aria-label={t('Restore note')}
               >
-                Restore note
+                {t('Restore note')}
               </button>
             ) : (
               <>
@@ -447,20 +449,20 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
                   type="button"
                   className={`more-button ${selectedNote.pinned ? 'notes-action-active' : ''}`}
                   onClick={() => updateNote({ pinned: !selectedNote.pinned })}
-                  aria-label={selectedNote.pinned ? 'Unpin note' : 'Pin note'}
-                  title={selectedNote.pinned ? 'Unpin note' : 'Pin note'}
+                  aria-label={t(selectedNote.pinned ? 'Unpin note' : 'Pin note')}
+                  title={t(selectedNote.pinned ? 'Unpin note' : 'Pin note')}
                 >
                   <Pin size={19} />
                 </button>
-                <button type="button" className="more-button" onClick={loadHistory} aria-label="Note history" title="Note history">
+                <button type="button" className="more-button" onClick={loadHistory} aria-label={t('Note history')} title={t('Note history')}>
                   <History size={19} />
                 </button>
                 <button
                   type="button"
                   className="more-button"
                   onClick={() => updateNote({ archived: !selectedNote.archived })}
-                  aria-label={selectedNote.archived ? 'Unarchive note' : 'Archive note'}
-                  title={selectedNote.archived ? 'Unarchive note' : 'Archive note'}
+                  aria-label={t(selectedNote.archived ? 'Unarchive note' : 'Archive note')}
+                  title={t(selectedNote.archived ? 'Unarchive note' : 'Archive note')}
                 >
                   {selectedNote.archived ? <ArchiveRestore size={20} /> : <Archive size={20} />}
                 </button>
@@ -468,8 +470,8 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
                   type="button"
                   className="more-button notes-delete-action"
                   onClick={() => setShowDeleteConfirm(true)}
-                  aria-label="Delete note"
-                  title="Delete note"
+                  aria-label={t('Delete note')}
+                  title={t('Delete note')}
                 >
                   <Trash2 size={19} />
                 </button>
@@ -479,12 +481,12 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
         </header>
 
         <section className="notes-editor">
-          {error ? <p className="notes-error" role="alert">{error}</p> : null}
+          {error ? <p className="notes-error" role="alert">{t(error)}</p> : null}
           <div className="notes-metadata-row">
             <details className="notes-label-menu">
-              <summary role="button" aria-label="Manage note labels">
+              <summary role="button" aria-label={t('Manage note labels')}>
                 <Tag size={16} aria-hidden="true" />
-                <span>{selectedNote.tags?.length ? selectedNote.tags.map((tag) => `#${tag}`).join(' ') : 'Labels'}</span>
+                <span>{selectedNote.tags?.length ? selectedNote.tags.map((tag) => `#${tag}`).join(' ') : t('Labels')}</span>
               </summary>
               <div className="notes-label-popover">
                 {(selectedNote.tags || []).length ? (
@@ -494,28 +496,28 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
                         #{label}
                         <button
                           type="button"
-                          aria-label={`Remove label ${label}`}
+                          aria-label={t('Remove label {name}', { name: label })}
                           onClick={() => updateNote({ tags: selectedNote.tags.filter((item) => item !== label) })}
                         ><X size={13} /></button>
                       </span>
                     ))}
                   </div>
                 ) : null}
-                <div className="notes-label-color-options" role="group" aria-label="Label color">
+                <div className="notes-label-color-options" role="group" aria-label={t('Label color')}>
                   {labelColors.map((color) => (
                     <button
                       type="button"
                       key={color}
                       className={`notes-color-dot note-color-dot-${color} ${newLabelColor === color ? 'selected' : ''}`}
                       onClick={() => setNewLabelColor(color)}
-                      aria-label={`${color} label color`}
+                      aria-label={t('{color} label color', { color: t(color) })}
                       aria-pressed={newLabelColor === color}
                     />
                   ))}
                 </div>
                 <div className="notes-add-label">
-                  <input value={newLabel} onChange={(event) => setNewLabel(event.target.value)} aria-label="New label name" placeholder="Label name" />
-                  <button type="button" onClick={addLabel} disabled={!newLabel.trim()}>Add</button>
+                  <input value={newLabel} onChange={(event) => setNewLabel(event.target.value)} aria-label={t('New label name')} placeholder={t('Label name')} />
+                  <button type="button" onClick={addLabel} disabled={!newLabel.trim()}>{t('Add')}</button>
                 </div>
               </div>
             </details>
@@ -523,36 +525,36 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
               <input
                 value={selectedNote.folder || ''}
                 onChange={(event) => updateNote({ folder: event.target.value })}
-                aria-label="Folder"
-                placeholder="Notebook / folder"
+                aria-label={t('Folder')}
+                placeholder={t('Notebook / folder')}
               />
             </label>
           </div>
           <div className="notes-template-tools">
             <select
-              aria-label="Apply note template"
+              aria-label={t('Apply note template')}
               value=""
               onChange={(event) => applyTemplate(event.target.value)}
             >
-              <option value="">Templates</option>
-              {templates.map((template) => <option value={template.id} key={template.id}>{template.name}</option>)}
+              <option value="">{t('Templates')}</option>
+              {templates.map((template) => <option value={template.id} key={template.id}>{template.id.startsWith('template-') ? t(template.name) : template.name}</option>)}
             </select>
-            <button type="button" className="link-button" onClick={createTemplate}>Save as template</button>
+            <button type="button" className="link-button" onClick={createTemplate}>{t('Save as template')}</button>
           </div>
           <input
             className="notes-title-input"
             value={selectedNote.title}
             onChange={(event) => updateNote({ title: event.target.value })}
-            placeholder="Title"
-            aria-label="Note title"
+            placeholder={t('Title')}
+            aria-label={t('Note title')}
             readOnly={isViewingTrashNote}
           />
           {isViewingTrashNote ? (
             <div className="notes-trash-preview-body">
-              <p>{selectedNote.body || 'No additional text'}</p>
+              <p>{selectedNote.body || t('No additional text')}</p>
             </div>
           ) : (
-            <Suspense fallback={<div className="notes-editor-loading" role="status">Opening editor…</div>}>
+            <Suspense fallback={<div className="notes-editor-loading" role="status">{t('Opening editor…')}</div>}>
               <NoteEditor
                 key={selectedNote.id}
                 note={selectedNote}
@@ -561,12 +563,12 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
             </Suspense>
           )}
           {(selectedNote.attachments || []).length ? (
-            <section className="notes-attachments" aria-label="Note attachments">
-              <h2>Attachments</h2>
+            <section className="notes-attachments" aria-label={t('Note attachments')}>
+              <h2>{t('Attachments')}</h2>
               {(selectedNote.attachments || []).map((attachment) => (
                 <article className="notes-attachment" key={attachment.id}>
                   {attachment.type.startsWith('image/') ? (
-                    <a href={attachment.data} target="_blank" rel="noreferrer" aria-label={`Open ${attachment.name}`}>
+                    <a href={attachment.data} target="_blank" rel="noreferrer" aria-label={t('Open attachment {name}', { name: attachment.name })}>
                       <img src={attachment.data} alt={attachment.name} />
                     </a>
                   ) : attachment.type.startsWith('audio/') ? (
@@ -574,7 +576,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
                   ) : (
                     <a href={attachment.data} target="_blank" rel="noreferrer">{attachment.name}</a>
                   )}
-                  <button type="button" className="link-button notes-remove-attachment" onClick={() => removeAttachment(attachment.id)} aria-label={`Remove ${attachment.name}`}>Remove</button>
+                  <button type="button" className="link-button notes-remove-attachment" onClick={() => removeAttachment(attachment.id)} aria-label={t('Remove attachment {name}', { name: attachment.name })}>{t('Remove')}</button>
                 </article>
               ))}
             </section>
@@ -595,8 +597,8 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
               return null;
             }
           })()}
-          <p className="notes-updated-label">Edited {formatUpdatedAt(selectedNote.updatedAt)}</p>
-          <div className="notes-editor-tools" role="group" aria-label="Note actions">
+          <p className="notes-updated-label">{t('Edited')} {formatUpdatedAt(selectedNote.updatedAt, locale)}</p>
+          <div className="notes-editor-tools" role="group" aria-label={t('Note actions')}>
             <input
               ref={attachmentInputRef}
               className="visually-hidden"
@@ -604,35 +606,35 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
               accept="image/*,application/pdf,audio/*"
               multiple
               onChange={handleAttachmentSelect}
-              aria-label="Choose note attachments"
+              aria-label={t('Choose note attachments')}
             />
-            <button type="button" className="notes-tool-icon" onClick={() => attachmentInputRef.current?.click()} aria-label="Attach" title="Attach">
+            <button type="button" className="notes-tool-icon" onClick={() => attachmentInputRef.current?.click()} aria-label={t('Attach')} title={t('Attach')}>
               <Paperclip size={18} />
             </button>
-            <button type="button" className="notes-tool-icon" onClick={() => setShowSketch(true)} aria-label="Sketch" title="Sketch">
+            <button type="button" className="notes-tool-icon" onClick={() => setShowSketch(true)} aria-label={t('Sketch')} title={t('Sketch')}>
               <ImagePlus size={18} />
             </button>
-            <button type="button" className={`notes-tool-icon ${isRecording ? 'active' : ''}`} onClick={toggleRecording} aria-label={isRecording ? 'Stop recording' : 'Record audio'} title={isRecording ? 'Stop recording' : 'Record audio'}>
+            <button type="button" className={`notes-tool-icon ${isRecording ? 'active' : ''}`} onClick={toggleRecording} aria-label={t(isRecording ? 'Stop recording' : 'Record audio')} title={t(isRecording ? 'Stop recording' : 'Record audio')}>
               <AudioLines size={18} />
             </button>
-            <button type="button" className="notes-tool-icon" onClick={transcribeVoice} aria-label="Dictate" title="Dictate">
+            <button type="button" className="notes-tool-icon" onClick={transcribeVoice} aria-label={t('Dictate')} title={t('Dictate')}>
               <Sparkles size={18} />
             </button>
-            <button type="button" className="notes-tool-icon" onClick={() => setShowDownloadOptions(true)} aria-label="Download note" title="Download">
+            <button type="button" className="notes-tool-icon" onClick={() => setShowDownloadOptions(true)} aria-label={t('Download note')} title={t('Download')}>
               <Download size={18} />
             </button>
           </div>
           {showHistory ? (
-            <section className="notes-history-panel" aria-label="Note revision history">
-              <h2>Revision history</h2>
+            <section className="notes-history-panel" aria-label={t('Note revision history')}>
+              <h2>{t('Revision history')}</h2>
               {revisions.length ? revisions.map((revision) => (
                 <article className="notes-history-item" key={revision.id}>
-                  <span>{formatUpdatedAt(revision.createdAt)} · {revision.title || 'Untitled'}</span>
+                  <span>{formatUpdatedAt(revision.createdAt, locale)} · {revision.title || t('Untitled')}</span>
                   <button type="button" className="link-button" onClick={() => restoreRevision(revision)}>
-                    <Undo2 size={15} /> Restore
+                    <Undo2 size={15} /> {t('Restore')}
                   </button>
                 </article>
-              )) : <p>No earlier revisions yet. Revisions are captured periodically while you edit.</p>}
+              )) : <p>{t('No earlier revisions yet. Revisions are captured periodically while you edit.')}</p>}
             </section>
           ) : null}
         </section>
@@ -640,19 +642,19 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
         <ConfirmDialog
           open={showDeleteConfirm}
           titleId="delete-note-title"
-          title="Move this note to Trash?"
-          description="You can restore this note for 30 days before it is permanently deleted."
+          title={t('Move this note to Trash?')}
+          description={t('You can restore this note for 30 days before it is permanently deleted.')}
           onCancel={() => setShowDeleteConfirm(false)}
           onConfirm={handleDelete}
         />
         {showDownloadOptions ? (
           <div className="notes-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowDownloadOptions(false); }}>
             <section className="notes-download-dialog" role="dialog" aria-modal="true" aria-labelledby="notes-download-title">
-              <h2 id="notes-download-title">Download note</h2>
-              <p>Choose a format</p>
-              <button type="button" onClick={() => handleExport('text')}>Text (.txt)</button>
-              <button type="button" onClick={() => handleExport('pdf')}>PDF (.pdf)</button>
-              <button type="button" className="link-button" onClick={() => setShowDownloadOptions(false)}>Cancel</button>
+              <h2 id="notes-download-title">{t('Download note')}</h2>
+              <p>{t('Choose a format')}</p>
+              <button type="button" onClick={() => handleExport('text')}>{t('Text (.txt)')}</button>
+              <button type="button" onClick={() => handleExport('pdf')}>{t('PDF (.pdf)')}</button>
+              <button type="button" className="link-button" onClick={() => setShowDownloadOptions(false)}>{t('Cancel')}</button>
             </section>
           </div>
         ) : null}
@@ -663,16 +665,16 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
   return (
     <main className="notes-shell">
       <header className="notes-list-header">
-        <button type="button" className="back-button" onClick={onBack} aria-label="Back to Analytics">
+        <button type="button" className="back-button" onClick={onBack} aria-label={t('Back to Analytics')}>
           <ArrowLeft size={22} />
         </button>
-        <h1>Notes</h1>
+        <h1>{t('Notes')}</h1>
         <button
           type="button"
           className="more-button"
           onClick={createNote}
-          aria-label="Create note"
-          title="Create note"
+          aria-label={t('Create note')}
+          title={t('Create note')}
           disabled={isLoading || Boolean(error)}
         >
           <Plus size={22} />
@@ -685,86 +687,86 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search notes"
-          aria-label="Search notes"
+          placeholder={t('Search notes')}
+          aria-label={t('Search notes')}
         />
       </label>
 
-      <div className="notes-view-switch" role="group" aria-label="Note view">
-        <button type="button" className={!showArchived && !showTrash ? 'active' : ''} onClick={() => { setShowArchived(false); setShowTrash(false); }}>Notes</button>
-        <button type="button" className={showArchived ? 'active' : ''} onClick={() => { setShowArchived(true); setShowTrash(false); }}>Archived</button>
-        <button type="button" className={showTrash ? 'active' : ''} onClick={() => { setShowArchived(false); setShowTrash(true); }}>Trash</button>
-        <button type="button" className={layout === 'grid' ? 'active notes-layout-toggle' : 'notes-layout-toggle'} onClick={() => setLayout((current) => current === 'grid' ? 'list' : 'grid')} aria-label={layout === 'grid' ? 'Switch to list view' : 'Switch to grid view'}>
+      <div className="notes-view-switch" role="group" aria-label={t('Note view')}>
+        <button type="button" className={!showArchived && !showTrash ? 'active' : ''} onClick={() => { setShowArchived(false); setShowTrash(false); }}>{t('Notes')}</button>
+        <button type="button" className={showArchived ? 'active' : ''} onClick={() => { setShowArchived(true); setShowTrash(false); }}>{t('Archived')}</button>
+        <button type="button" className={showTrash ? 'active' : ''} onClick={() => { setShowArchived(false); setShowTrash(true); }}>{t('Trash')}</button>
+        <button type="button" className={layout === 'grid' ? 'active notes-layout-toggle' : 'notes-layout-toggle'} onClick={() => setLayout((current) => current === 'grid' ? 'list' : 'grid')} aria-label={t(layout === 'grid' ? 'Switch to list view' : 'Switch to grid view')}>
           {layout === 'grid' ? <ListIcon size={17} /> : <LayoutGrid size={17} />}
         </button>
       </div>
       <label className="notes-tag-filter">
         <Tag size={15} aria-hidden="true" />
-        <select value={tagFilter} onChange={(event) => setTagFilter(event.target.value)} aria-label="Filter by tag">
-          <option value="">All tags</option>
+        <select value={tagFilter} onChange={(event) => setTagFilter(event.target.value)} aria-label={t('Filter by tag')}>
+          <option value="">{t('All tags')}</option>
           {allTags.map((tag) => <option key={tag} value={tag}>#{tag}</option>)}
         </select>
       </label>
       <label className="notes-tag-filter">
-        <select value={folderFilter} onChange={(event) => setFolderFilter(event.target.value)} aria-label="Filter by notebook">
-          <option value="">All notebooks</option>
+        <select value={folderFilter} onChange={(event) => setFolderFilter(event.target.value)} aria-label={t('Filter by notebook')}>
+          <option value="">{t('All notebooks')}</option>
           {allFolders.map((folder) => <option key={folder} value={folder}>{folder}</option>)}
         </select>
       </label>
-      <div className="notes-filter-row" role="group" aria-label="Additional note filters">
-        <select value={colorFilter} onChange={(event) => setColorFilter(event.target.value)} aria-label="Filter by color">
-          <option value="">All colors</option>
-          {['green', 'blue', 'yellow', 'pink', 'purple'].map((color) => <option value={color} key={color}>{color[0].toUpperCase() + color.slice(1)}</option>)}
-        </select>
-        <select value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} aria-label="Filter by date">
-          <option value="">Any date</option>
-          <option value="7">Last 7 days</option>
-          <option value="30">Last 30 days</option>
-          <option value="365">Last year</option>
-        </select>
-        <select value={attachmentFilter} onChange={(event) => setAttachmentFilter(event.target.value)} aria-label="Filter by attachment">
-          <option value="">Any attachment</option>
-          <option value="image/">Images</option>
-          <option value="audio/">Audio</option>
-          <option value="application/pdf">PDF files</option>
-        </select>
+      <div className="notes-filter-row" role="group" aria-label={t('Additional note filters')}>
+      <select value={colorFilter} onChange={(event) => setColorFilter(event.target.value)} aria-label={t('Filter by color')}>
+        <option value="">{t('All colors')}</option>
+        {['green', 'blue', 'yellow', 'pink', 'purple'].map((color) => <option value={color} key={color}>{t(color)}</option>)}
+      </select>
+      <select value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} aria-label={t('Filter by date')}>
+        <option value="">{t('Any date')}</option>
+        <option value="7">{t('Last 7 days')}</option>
+        <option value="30">{t('Last 30 days')}</option>
+        <option value="365">{t('Last year')}</option>
+      </select>
+      <select value={attachmentFilter} onChange={(event) => setAttachmentFilter(event.target.value)} aria-label={t('Filter by attachment')}>
+        <option value="">{t('Any attachment')}</option>
+        <option value="image/">{t('Images')}</option>
+        <option value="audio/">{t('Audio')}</option>
+        <option value="application/pdf">{t('PDF files')}</option>
+      </select>
       </div>
 
-      {error ? <p className="notes-error" role="alert">{error}</p> : null}
+      {error ? <p className="notes-error" role="alert">{t(error)}</p> : null}
       {isLoading ? (
-        <p className="notes-loading" role="status">Loading notes…</p>
+      <p className="notes-loading" role="status">{t('Loading notes…')}</p>
       ) : visibleNotes.length ? (
-        <section className={`notes-grid ${layout === 'list' ? 'notes-list-layout' : ''}`} aria-label={showTrash ? 'Trash' : showArchived ? 'Archived notes' : 'Your notes'}>
+      <section className={`notes-grid ${layout === 'list' ? 'notes-list-layout' : ''}`} aria-label={t(showTrash ? 'Trash' : showArchived ? 'Archived notes' : 'Your notes')}>
           {visibleNotes.map((note) => (
             <article className={`note-card note-color-${note.color || 'default'}`} key={note.id}>
               <button
                 type="button"
                 className="note-card-open"
                 onClick={() => setSelectedNoteId(note.id)}
-                aria-label={`${showTrash ? 'View' : 'Open'} ${note.title || 'Untitled note'}`}
+                aria-label={t(showTrash ? 'View {name}' : 'Open {name}', { name: note.title || t('Untitled note') })}
               >
               <span className="note-card-heading">
-                <strong>{note.title || 'Untitled'}</strong>
-                {note.pinned ? <Pin size={15} aria-label="Pinned" /> : null}
+                <strong>{note.title || t('Untitled')}</strong>
+                {note.pinned ? <Pin size={15} aria-label={t('Pinned')} /> : null}
               </span>
-              <span className="note-card-preview">{notePreview(note.body) || 'No additional text'}</span>
+              <span className="note-card-preview">{notePreview(note.body) || t('No additional text')}</span>
               {(note.tags || []).length ? <span className="note-card-tags">{note.tags.map((tag) => <span className={`note-card-tag note-label-${note.tagColors?.[tag] || 'green'}`} key={tag}>#{tag}</span>)}</span> : null}
               {note.folder ? <span className="note-card-folder">{note.folder}</span> : null}
-              <span className="note-card-date">{formatUpdatedAt(note.updatedAt)}</span>
+              <span className="note-card-date">{formatUpdatedAt(note.updatedAt, locale)}</span>
               </button>
               {!showTrash ? (
                 <div className="note-card-color-menu">
-                  <button type="button" className="note-card-color-trigger" aria-label={`Change color for ${note.title || 'Untitled note'}`} onClick={() => setColorNoteId(colorNoteId === note.id ? null : note.id)}>
+                  <button type="button" className="note-card-color-trigger" aria-label={t('Change color for {name}', { name: note.title || t('Untitled note') })} onClick={() => setColorNoteId(colorNoteId === note.id ? null : note.id)}>
                     <Palette size={16} />
                   </button>
                   {colorNoteId === note.id ? (
-                    <div className="note-card-color-popover" role="group" aria-label="Note card color">
+                    <div className="note-card-color-popover" role="group" aria-label={t('Note card color')}>
                       {noteColors.map((color) => (
                         <button
                           type="button"
                           key={color}
                           className={`notes-color-dot note-color-dot-${color} ${color === (note.color || 'default') ? 'selected' : ''}`}
-                          aria-label={`${color} note color`}
+                          aria-label={t('{color} note color', { color: t(color) })}
                           aria-pressed={color === (note.color || 'default')}
                           onClick={() => changeNoteColor(note, color)}
                         />
@@ -773,7 +775,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
                   ) : null}
                 </div>
               ) : null}
-              {showTrash ? <button type="button" className="link-button" onClick={() => handleRestore(note)}>Restore</button> : null}
+              {showTrash ? <button type="button" className="link-button" onClick={() => handleRestore(note)}>{t('Restore')}</button> : null}
             </article>
           ))}
         </section>
@@ -781,9 +783,9 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
         <div className="notes-empty-state">
           <EmptyState>
             <FileText size={28} aria-hidden="true" />
-            <span>{search ? 'No notes match your search.' : showTrash ? 'Trash is empty.' : showArchived ? 'Archived notes will appear here.' : 'Capture an idea or make a quick note.'}</span>
+            <span>{search ? t('No notes match your search.') : showTrash ? t('Trash is empty.') : showArchived ? t('Archived notes will appear here.') : t('Capture an idea or make a quick note.')}</span>
             {!search && !showArchived && !showTrash ? (
-              <button type="button" className="link-button" onClick={createNote} disabled={Boolean(error)}>Create your first note</button>
+              <button type="button" className="link-button" onClick={createNote} disabled={Boolean(error)}>{t('Create your first note')}</button>
             ) : null}
           </EmptyState>
         </div>

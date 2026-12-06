@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { Fingerprint, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { BackHeader } from '../../components/ui';
 import { securityRepository } from '../../services/securityRepository';
+import { useI18n } from '../../i18n';
 
 export function PinUnlockScreen({ title, description, onUnlock, onBiometric, biometricEnabled }) {
+  const { t } = useI18n();
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -15,7 +17,7 @@ export function PinUnlockScreen({ title, description, onUnlock, onBiometric, bio
     try {
       await onUnlock(pin);
     } catch (unlockError) {
-      setError(unlockError?.message || 'Could not verify the PIN.');
+      setError(t(unlockError?.message || 'Could not verify the PIN.'));
       setPin('');
     } finally {
       setBusy(false);
@@ -26,8 +28,8 @@ export function PinUnlockScreen({ title, description, onUnlock, onBiometric, bio
     <main className="security-lock-shell">
       <section className="security-card">
         <span className="security-hero-icon"><LockKeyhole size={28} /></span>
-        <h1>{title}</h1>
-        <p>{description}</p>
+        <h1>{t(title)}</h1>
+        <p>{t(description)}</p>
         {biometricEnabled ? (
           <button type="button" className="secondary-button security-biometric-button" onClick={async () => {
             setBusy(true);
@@ -35,16 +37,16 @@ export function PinUnlockScreen({ title, description, onUnlock, onBiometric, bio
             try {
               await onBiometric();
             } catch (unlockError) {
-              setError(unlockError?.message || 'Biometric authentication was not completed. Use your PIN instead.');
+              setError(t(unlockError?.message || 'Biometric authentication was not completed. Use your PIN instead.'));
             } finally {
               setBusy(false);
             }
           }} disabled={busy}>
-            <Fingerprint size={19} /> Unlock with biometrics
+            <Fingerprint size={19} /> {t('Unlock with biometrics')}
           </button>
         ) : null}
         <form className="security-pin-form" onSubmit={handleUnlock}>
-          <label htmlFor="security-unlock-pin">Six-digit PIN</label>
+          <label htmlFor="security-unlock-pin">{t('Six-digit PIN')}</label>
           <input
             id="security-unlock-pin"
             type="password"
@@ -58,7 +60,7 @@ export function PinUnlockScreen({ title, description, onUnlock, onBiometric, bio
           />
           {error ? <p className="cloud-auth-error" role="alert">{error}</p> : null}
           <button className="primary-action full" type="submit" disabled={busy || pin.length !== 6}>
-            {busy ? 'Verifying…' : 'Unlock'}
+            {busy ? t('Verifying…') : t('Unlock')}
           </button>
         </form>
       </section>
@@ -67,6 +69,7 @@ export function PinUnlockScreen({ title, description, onUnlock, onBiometric, bio
 }
 
 export function PrivacySecurityScreen({ onBack, settings, onSaveSettings }) {
+  const { t } = useI18n();
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [isSettingPin, setIsSettingPin] = useState(false);
@@ -77,28 +80,31 @@ export function PrivacySecurityScreen({ onBack, settings, onSaveSettings }) {
   useEffect(() => {
     securityRepository.biometricAvailable()
       .then(setBiometricAvailable)
-      .catch((error) => setStatus({ type: 'error', message: error?.message || 'Could not check biometric availability.' }));
+      .catch((error) => setStatus({ type: 'error', message: t(error?.message || 'Could not check biometric availability.') }));
   }, []);
 
   const setLock = async (key, enabled) => {
     setStatus({ type: '', message: '' });
     if (enabled && !settings.pinVerifier) {
       setIsSettingPin(true);
-      setStatus({ type: 'success', message: 'Add a PIN, then choose which locks to enable.' });
+      setStatus({ type: 'success', message: t('Add a PIN, then choose which locks to enable.') });
       return;
     }
     try {
       await onSaveSettings({ [key]: enabled });
-      setStatus({ type: 'success', message: `${key === 'appLockEnabled' ? 'App lock' : 'Notes lock'} ${enabled ? 'enabled' : 'disabled'}.` });
+      setStatus({ type: 'success', message: t('{label} {state}.', {
+        label: t(key === 'appLockEnabled' ? 'App lock' : 'Notes lock'),
+        state: t(enabled ? 'enabled' : 'disabled')
+      }) });
     } catch (error) {
-      setStatus({ type: 'error', message: error?.message || 'Could not update lock settings.' });
+      setStatus({ type: 'error', message: t(error?.message || 'Could not update lock settings.') });
     }
   };
 
   const savePin = async (event) => {
     event.preventDefault();
     if (pin !== confirmPin) {
-      setStatus({ type: 'error', message: 'The PINs do not match.' });
+      setStatus({ type: 'error', message: t('The PINs do not match.') });
       return;
     }
     setBusy(true);
@@ -108,9 +114,9 @@ export function PrivacySecurityScreen({ onBack, settings, onSaveSettings }) {
       setPin('');
       setConfirmPin('');
       setIsSettingPin(false);
-      setStatus({ type: 'success', message: 'PIN added. Enable app lock, Notes lock, or both.' });
+      setStatus({ type: 'success', message: t('PIN added. Enable app lock, Notes lock, or both.') });
     } catch (error) {
-      setStatus({ type: 'error', message: error?.message || 'Could not set the PIN.' });
+      setStatus({ type: 'error', message: t(error?.message || 'Could not set the PIN.') });
     } finally {
       setBusy(false);
     }
@@ -123,60 +129,60 @@ export function PrivacySecurityScreen({ onBack, settings, onSaveSettings }) {
         <div className="security-intro-card">
           <span className="security-hero-icon"><ShieldCheck size={26} /></span>
           <div>
-            <h2>Choose your locks</h2>
-            <p>Lock the app, Notes, or both.</p>
+            <h2>{t('Choose your locks')}</h2>
+            <p>{t('Lock the app, Notes, or both.')}</p>
           </div>
         </div>
 
         <section className="security-card" aria-labelledby="app-security-title">
-          <p className="eyebrow">App security</p>
+          <p className="eyebrow">{t('App security')}</p>
           <div className="security-setting-row">
             <div>
-              <strong id="app-security-title">Lock the app</strong>
-              <p>Lock when reopening.</p>
+              <strong id="app-security-title">{t('Lock the app')}</strong>
+              <p>{t('Lock when reopening.')}</p>
             </div>
-            <button type="button" className="preferences-toggle" role="switch" aria-checked={settings.appLockEnabled} aria-label="Lock the app" onClick={() => setLock('appLockEnabled', !settings.appLockEnabled)}>
+            <button type="button" className="preferences-toggle" role="switch" aria-checked={settings.appLockEnabled}             aria-label={t('Lock the app')} onClick={() => setLock('appLockEnabled', !settings.appLockEnabled)}>
               <span />
             </button>
           </div>
         </section>
 
         <section className="security-card" aria-labelledby="notes-security-title">
-          <p className="eyebrow">Notes security</p>
+          <p className="eyebrow">{t('Notes security')}</p>
           <div className="security-setting-row">
             <div>
-              <strong id="notes-security-title">Lock Notes</strong>
-              <p>Lock before opening Notes.</p>
+              <strong id="notes-security-title">{t('Lock Notes')}</strong>
+              <p>{t('Lock before opening Notes.')}</p>
             </div>
-            <button type="button" className="preferences-toggle" role="switch" aria-checked={settings.notesLockEnabled} aria-label="Lock Notes" onClick={() => setLock('notesLockEnabled', !settings.notesLockEnabled)}>
+            <button type="button" className="preferences-toggle" role="switch" aria-checked={settings.notesLockEnabled}             aria-label={t('Lock Notes')} onClick={() => setLock('notesLockEnabled', !settings.notesLockEnabled)}>
               <span />
             </button>
           </div>
         </section>
 
         <section className="security-card" aria-labelledby="unlock-method-title">
-          <p className="eyebrow">Unlock method</p>
+          <p className="eyebrow">{t('Unlock method')}</p>
           <div className="security-setting-row">
             <div>
-              <strong id="unlock-method-title">Six-digit PIN</strong>
-              <p>{settings.pinVerifier ? 'Use it to unlock protected areas.' : 'Required to turn on a lock.'}</p>
+              <strong id="unlock-method-title">{t('Six-digit PIN')}</strong>
+              <p>{settings.pinVerifier ? t('Use it to unlock protected areas.') : t('Required to turn on a lock.')}</p>
             </div>
             <button type="button" className="secondary-button security-pin-action" onClick={() => setIsSettingPin(true)}>
-              {settings.pinVerifier ? 'Change PIN' : 'Set PIN'}
+              {settings.pinVerifier ? t('Change PIN') : t('Set PIN')}
             </button>
           </div>
           {biometricAvailable ? (
             <div className="security-setting-row">
               <div>
-                <strong>Biometric unlock</strong>
-                <p>Use your device’s fingerprint or face authentication, with PIN fallback.</p>
+                <strong>{t('Biometric unlock')}</strong>
+                <p>{t('Use your device’s fingerprint or face authentication, with PIN fallback.')}</p>
               </div>
               <button
                 type="button"
                 className="preferences-toggle"
                 role="switch"
                 aria-checked={settings.biometricEnabled}
-                aria-label="Biometric unlock"
+                aria-label={t('Biometric unlock')}
                 disabled={!settings.pinVerifier}
                 onClick={async () => {
                   try {
@@ -186,9 +192,9 @@ export function PrivacySecurityScreen({ onBack, settings, onSaveSettings }) {
                       const next = await securityRepository.enableBiometric();
                       await onSaveSettings({ biometricEnabled: next.biometricEnabled });
                     }
-                    setStatus({ type: 'success', message: 'Biometric unlock settings updated.' });
+                    setStatus({ type: 'success', message: t('Biometric unlock settings updated.') });
                   } catch (error) {
-                    setStatus({ type: 'error', message: error?.message || 'Could not update biometric settings.' });
+                    setStatus({ type: 'error', message: t(error?.message || 'Could not update biometric settings.') });
                   }
                 }}
               >
@@ -198,20 +204,20 @@ export function PrivacySecurityScreen({ onBack, settings, onSaveSettings }) {
           ) : null}
         </section>
 
-        <p className="security-disclaimer">PIN is an app access gate, not encryption. Local data is not encrypted at rest.</p>
-        {status.message ? <p className={status.type === 'error' ? 'cloud-auth-error' : 'cloud-auth-message'} role={status.type === 'error' ? 'alert' : 'status'}>{status.message}</p> : null}
+        <p className="security-disclaimer">{t('PIN is an app access gate, not encryption. Local data is not encrypted at rest.')}</p>
+        {status.message ? <p className={status.type === 'error' ? 'cloud-auth-error' : 'cloud-auth-message'} role={status.type === 'error' ? 'alert' : 'status'}>{t(status.message)}</p> : null}
 
         {isSettingPin ? (
-          <form className="security-card security-pin-form" onSubmit={savePin} aria-label="Set PIN">
-            <h2>{settings.pinVerifier ? 'Change PIN' : 'Set PIN'}</h2>
-            <p>Enter six digits, then confirm.</p>
-            <label htmlFor="security-new-pin">New PIN</label>
+          <form className="security-card security-pin-form" onSubmit={savePin} aria-label={t('Set PIN')}>
+            <h2>{settings.pinVerifier ? t('Change PIN') : t('Set PIN')}</h2>
+            <p>{t('Enter six digits, then confirm.')}</p>
+            <label htmlFor="security-new-pin">{t('New PIN')}</label>
             <input id="security-new-pin" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{6}" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, '').slice(0, 6))} required />
-            <label htmlFor="security-confirm-pin">Confirm PIN</label>
+            <label htmlFor="security-confirm-pin">{t('Confirm PIN')}</label>
             <input id="security-confirm-pin" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{6}" maxLength={6} value={confirmPin} onChange={(event) => setConfirmPin(event.target.value.replace(/\D/g, '').slice(0, 6))} required />
             <div className="security-pin-actions">
-              <button type="button" className="dialog-cancel" onClick={() => { setIsSettingPin(false); setPin(''); setConfirmPin(''); }}>Cancel</button>
-              <button type="submit" className="primary-action" disabled={busy || pin.length !== 6 || confirmPin.length !== 6}>{busy ? 'Saving…' : 'Save PIN'}</button>
+              <button type="button" className="dialog-cancel" onClick={() => { setIsSettingPin(false); setPin(''); setConfirmPin(''); }}>{t('Cancel')}</button>
+              <button type="submit" className="primary-action" disabled={busy || pin.length !== 6 || confirmPin.length !== 6}>{busy ? t('Saving…') : t('Save PIN')}</button>
             </div>
           </form>
         ) : null}

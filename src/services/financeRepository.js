@@ -14,6 +14,8 @@ import {
 import { createNativeSqliteAdapter, seedNativeSqliteDatabase } from './nativeSqliteAdapter';
 import { importBackupToNativeSqlite } from './nativeBackupMigration';
 import { enqueueLocalMutation } from './financeSyncQueue';
+import { notesRepository } from './notesRepository';
+import { assertClearAccountBinding } from './accountData';
 
 const syncTransactionTables = (database) => [
   database.syncOutbox,
@@ -21,7 +23,7 @@ const syncTransactionTables = (database) => [
   database.syncEntityState
 ];
 
-export function createFinanceRepository(database, seed) {
+export function createFinanceRepository(database, seed, localNotes = notesRepository) {
   const useNativeSqlite = database?.adapterType === 'native-sqlite' || (!database && Capacitor.isNativePlatform());
   database ||= useNativeSqlite ? createNativeSqliteAdapter() : db;
   seed ||= useNativeSqlite ? () => seedNativeSqliteDatabase(database) : seedDatabase;
@@ -74,6 +76,20 @@ export function createFinanceRepository(database, seed) {
       syncId: existing?.syncId || createSyncId(),
       syncRole: 'derived'
     });
+  };
+
+  const clearSyncState = async (accountUserId = null) => {
+    await database.syncOutbox.clear();
+    await database.syncConflicts.clear();
+    await database.syncEntityState.clear();
+    await database.syncMetadata.clear();
+    if (accountUserId) {
+      await database.syncMetadata.put({
+        key: `cloudSyncEnabled:${accountUserId}`,
+        value: false,
+        updatedAt: new Date().toISOString()
+      });
+    }
   };
 
   return {
@@ -512,7 +528,7 @@ export function createFinanceRepository(database, seed) {
       });
     },
 
-    async exportBackupPayload() {
+    async exportBackupPayload({ includeNotes = true } = {}) {
       const data = await database.transaction(
         'r',
         database.transactions,
@@ -534,7 +550,67 @@ export function createFinanceRepository(database, seed) {
           return { transactions, categories, paymentMethods, budgets, budgetHistory, preferences };
         }
       );
-      return buildBackupPayload(data);
+      return buildBackupPayload(
+        includeNotes ? { ...data, ...localNotes.exportBackupData() } : data,
+        { includeNotes }
+      );
+    },
+
+    async pauseSyncForAccountClear(accountUserId) {
+      if (!accountUserId) throw new Error('A signed-in account is required to pause cloud sync.');
+      await assertClearAccountBinding({ syncStorage: database }, accountUserId);
+      return database.transaction(
+        'rw',
+        database.syncOutbox,
+        database.syncConflicts,
+        database.syncEntityState,
+        database.syncMetadata,
+        async () => {
+          await database.syncOutbox.clear();
+          await database.syncConflicts.clear();
+          await database.syncEntityState.clear();
+          await database.syncMetadata.clear();
+          await database.syncMetadata.put({
+            key: `ownerUserId`,
+            value: accountUserId,
+            updatedAt: new Date().toISOString()
+          });
+          await database.syncMetadata.put({
+            key: 'initialSyncConfirmed',
+            value: false,
+            updatedAt: new Date().toISOString()
+          });
+          await database.syncMetadata.put({
+            key: `cloudSyncEnabled:${accountUserId}`,
+            value: false,
+            updatedAt: new Date().toISOString()
+          });
+        }
+      );
+    },
+
+    async clearLocalFinanceData(accountUserId = null) {
+      await assertClearAccountBinding({ syncStorage: database }, accountUserId);
+      const financeTables = [
+        database.transactions,
+        database.categories,
+        database.paymentMethods,
+        database.budgets,
+        database.budgetHistory,
+        database.preferences
+      ];
+      const syncTables = [
+        database.syncOutbox,
+        database.syncConflicts,
+        database.syncEntityState,
+        database.syncMetadata
+      ];
+      await database.transaction('rw', ...financeTables, ...syncTables, async () => {
+        await Promise.all(financeTables.map((table) => table.clear()));
+        await clearSyncState(accountUserId);
+      });
+      await seed();
+      await localNotes.clearAllLocalData();
     },
 
     restoreBackup(backup, options) {

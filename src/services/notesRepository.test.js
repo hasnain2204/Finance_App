@@ -35,6 +35,57 @@ describe('notesRepository', () => {
     expect(() => repository.list()).toThrow('Its stored data is invalid.');
   });
 
+  it('backs up and clears local notes, history, and templates without touching security settings', () => {
+    repository.save({
+      id: 'note-backup',
+      title: 'Private note',
+      body: 'Saved only on this device',
+      updatedAt: new Date().toISOString()
+    });
+    repository.saveTemplate({ id: 'template-backup', name: 'Template' });
+    storage.setItem('pws-note-revisions', JSON.stringify([{
+      id: 'revision-backup',
+      noteId: 'note-backup',
+      title: 'Earlier',
+      body: 'Previous content',
+      createdAt: new Date().toISOString()
+    }]));
+    storage.setItem('pws-security-settings', '{"appLockEnabled":true}');
+
+    expect(repository.exportBackupData()).toMatchObject({
+      notes: [{ id: 'note-backup', title: 'Private note' }],
+      noteRevisions: [{ id: 'revision-backup', noteId: 'note-backup' }],
+      noteTemplates: [{ id: 'template-backup', name: 'Template' }]
+    });
+
+    repository.clearAllLocalData();
+
+    expect(repository.exportBackupData()).toEqual({
+      notes: [],
+      noteRevisions: [],
+      noteTemplates: []
+    });
+    expect(storage.getItem('pws-security-settings')).toBe('{"appLockEnabled":true}');
+  });
+
+  it('restores a validated Notes backup and rejects incomplete backup data', () => {
+    const data = {
+      notes: [{
+        id: 'note-restored',
+        title: 'Restored',
+        body: 'Backup content',
+        updatedAt: new Date().toISOString()
+      }],
+      noteRevisions: [],
+      noteTemplates: [{ id: 'template-restored', name: 'Restored template' }]
+    };
+
+    repository.replaceBackupData(data);
+    expect(repository.exportBackupData()).toEqual(data);
+    expect(() => repository.replaceBackupData({ notes: [], noteRevisions: [] }))
+      .toThrow(/incomplete or invalid/i);
+  });
+
   it('moves deleted notes to recoverable trash and restores them', () => {
     repository.save({
       id: 'note-trash',
