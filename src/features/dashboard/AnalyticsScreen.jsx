@@ -458,10 +458,7 @@ export function AnalyticsScreen({
       {/* 4. Category Breakdown & Interactive Drill-Down */}
       <Panel className="analytics-section">
         <PanelHeader>
-          <div>
-            <p className="eyebrow">Category Analytics</p>
-            <h2>Spending by Category</h2>
-          </div>
+          <h2>Spending by Category</h2>
           <span className="range-indicator">{timeRangeOptions.find((o) => o.key === timeRange)?.label}</span>
         </PanelHeader>
 
@@ -622,10 +619,7 @@ export function AnalyticsScreen({
       {/* 6. Spending by Payment Method */}
       <Panel className="analytics-section">
         <PanelHeader>
-          <div>
-            <p className="eyebrow">Payment Channels</p>
-            <h2>Spending by Method</h2>
-          </div>
+          <h2>Spending by Method</h2>
         </PanelHeader>
         <div className="category-list">
           {dynamicPaymentTotals.length === 0 ? (
@@ -644,16 +638,13 @@ export function AnalyticsScreen({
       {/* 7. Budget Performance & Monthly Trend */}
       <Panel ref={budgetAnalysisRef} className="budget-analytics-panel">
         <PanelHeader>
-          <div>
-            <p className="eyebrow">Budget</p>
-            <h2>
-              {timeRange === 'this-month'
-                ? 'This Month’s Budget'
-                : timeRange === 'last-month'
-                  ? 'Last Month’s Budget'
-                  : `${timeRangeOptions.find((o) => o.key === timeRange)?.label} Budget`}
-            </h2>
-          </div>
+          <h2>
+            {timeRange === 'this-month'
+              ? 'This Month’s Budget'
+              : timeRange === 'last-month'
+                ? 'Last Month’s Budget'
+                : `${timeRangeOptions.find((o) => o.key === timeRange)?.label} Budget`}
+          </h2>
           <span className="range-indicator">{timeRangeOptions.find((o) => o.key === timeRange)?.label}</span>
         </PanelHeader>
         {overallBudget > 0 ? (
@@ -719,16 +710,13 @@ export function AnalyticsScreen({
       {/* 8. Monthly Trend Chart */}
       <Panel className="analytics-section">
         <PanelHeader>
-          <div>
-            <p className="eyebrow">Trend</p>
-            <h2>
-              {timeRange === '3-months'
-                ? '3-Month Spending History'
-                : timeRange === 'all-time'
-                  ? 'All-Time Spending History'
-                  : `${trendMonthsCount}-Month Spending History`}
-            </h2>
-          </div>
+          <h2>
+            {timeRange === '3-months'
+              ? '3-Month Spending History'
+              : timeRange === 'all-time'
+                ? 'All-Time Spending History'
+                : `${trendMonthsCount}-Month Spending History`}
+          </h2>
         </PanelHeader>
         <div
           className="monthly-trend-chart"

@@ -10,6 +10,20 @@ function formatCompactScale(value) {
   return `${sign}${Math.round(abs)}`;
 }
 
+function buildSmoothCurvePath(coords) {
+  if (!coords.length) return '';
+  if (coords.length === 1) return `M ${coords[0].x} ${coords[0].y}`;
+
+  let path = `M ${coords[0].x} ${coords[0].y}`;
+  for (let i = 0; i < coords.length - 1; i += 1) {
+    const p0 = coords[i];
+    const p1 = coords[i + 1];
+    const midX = (p0.x + p1.x) / 2;
+    path += ` C ${midX.toFixed(1)} ${p0.y.toFixed(1)}, ${midX.toFixed(1)} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+  }
+  return path;
+}
+
 export function WeeklyTrendChart({ weeklySpending = [], dateFormat }) {
   const uid = useId().replace(/:/g, '');
   const [selectedIndex, setSelectedIndex] = useState(Math.max(0, weeklySpending.length - 1));
@@ -27,13 +41,15 @@ export function WeeklyTrendChart({ weeklySpending = [], dateFormat }) {
   }
 
   const chartWidth = 376;
-  const chartHeight = 204;
+  const chartHeight = 198;
   const plotTop = 14;
-  const plotBottom = 152;
+  const plotBottom = 150;
   const plotHeight = plotBottom - plotTop;
-  const plotLeft = 42;
-  const plotRight = 360;
-  const plotWidth = plotRight - plotLeft;
+  const gridLeft = 48;
+  const gridRight = 362;
+  const dataLeft = 64;
+  const dataRight = 348;
+  const dataWidth = dataRight - dataLeft;
 
   const getBalance = (day) => (day.remainingBalance !== undefined ? day.remainingBalance : day.remainingBudget ?? null);
   const hasBalance = weeklySpending.some((day) => getBalance(day) !== null);
@@ -45,11 +61,11 @@ export function WeeklyTrendChart({ weeklySpending = [], dateFormat }) {
   const valueRange = rawMax - minValue || 1;
   const midValue = minValue + valueRange / 2;
 
-  const stepWidth = plotWidth / Math.max(1, weeklySpending.length - 1);
+  const stepWidth = dataWidth / Math.max(1, weeklySpending.length - 1);
   const xForIndex = (index) => (
     weeklySpending.length === 1
-      ? plotLeft + plotWidth / 2
-      : plotLeft + (plotWidth * index) / (weeklySpending.length - 1)
+      ? dataLeft + dataWidth / 2
+      : dataLeft + (dataWidth * index) / (weeklySpending.length - 1)
   );
   const yForValue = (value) => plotBottom - ((value - minValue) / valueRange) * plotHeight;
   const zeroY = yForValue(0);
@@ -58,12 +74,13 @@ export function WeeklyTrendChart({ weeklySpending = [], dateFormat }) {
     x: xForIndex(index),
     y: yForValue(day.expenses)
   }));
-  const expensesPoints = expensesCoords.map(({ x, y }) => `${x},${y}`).join(' ');
-  const expensesAreaPoints = `${expensesCoords[0].x},${zeroY} ${expensesPoints} ${expensesCoords[expensesCoords.length - 1].x},${zeroY}`;
+  const expensesCurve = buildSmoothCurvePath(expensesCoords);
+  const expensesAreaPath = `${expensesCurve} L ${expensesCoords[expensesCoords.length - 1].x.toFixed(1)} ${zeroY.toFixed(1)} L ${expensesCoords[0].x.toFixed(1)} ${zeroY.toFixed(1)} Z`;
 
-  const balancePoints = hasBalance
-    ? weeklySpending.map((day, index) => `${xForIndex(index)},${yForValue(getBalance(day))}`).join(' ')
-    : '';
+  const balanceCoords = hasBalance
+    ? weeklySpending.map((day, index) => ({ x: xForIndex(index), y: yForValue(getBalance(day)) }))
+    : [];
+  const balanceCurve = buildSmoothCurvePath(balanceCoords);
 
   const safeIndex = Math.min(Math.max(0, selectedIndex), weeklySpending.length - 1);
   const activeDay = weeklySpending[safeIndex];
@@ -99,12 +116,12 @@ export function WeeklyTrendChart({ weeklySpending = [], dateFormat }) {
       >
         <defs>
           <linearGradient id={`expArea-${uid}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.24" />
-            <stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0.01" />
           </linearGradient>
           <linearGradient id={`expBar-${uid}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#2b9d7d" stopOpacity="0.65" />
-            <stop offset="100%" stopColor="#17634f" stopOpacity="0.22" />
+            <stop offset="0%" stopColor="#2b9d7d" stopOpacity="0.62" />
+            <stop offset="100%" stopColor="#17634f" stopOpacity="0.18" />
           </linearGradient>
         </defs>
 
@@ -112,15 +129,15 @@ export function WeeklyTrendChart({ weeklySpending = [], dateFormat }) {
           const y = plotTop + (plotHeight * index) / 2;
           return (
             <g key={`grid-${index}`}>
-              <line className="chart-gridline" x1={plotLeft} x2={plotRight} y1={y} y2={y} />
-              <text className="weekly-axis-tick" x={plotLeft - 6} y={y + 3.5} textAnchor="end">
+              <line className="chart-gridline" x1={gridLeft} x2={gridRight} y1={y} y2={y} />
+              <text className="weekly-axis-tick" x={gridLeft - 8} y={y + 3.5} textAnchor="end">
                 {formatCompactScale(tick)}
               </text>
             </g>
           );
         })}
 
-        <polygon className="weekly-expense-area" points={expensesAreaPoints} fill={`url(#expArea-${uid})`} />
+        <path className="weekly-expense-area" d={expensesAreaPath} fill={`url(#expArea-${uid})`} />
 
         {weeklySpending.map((day, index) => {
           const x = xForIndex(index);
@@ -131,18 +148,18 @@ export function WeeklyTrendChart({ weeklySpending = [], dateFormat }) {
               {isSelected ? (
                 <rect
                   className="weekly-day-highlight"
-                  x={x - 16}
+                  x={x - 15}
                   y={plotTop - 4}
-                  width="32"
+                  width="30"
                   height={plotHeight + 8}
                   rx="8"
                 />
               ) : null}
               <rect
                 className={`weekly-expense-bar ${isSelected ? 'is-active' : ''}`}
-                x={x - 9}
+                x={x - 8}
                 y={Math.min(expenseY, zeroY)}
-                width="18"
+                width="16"
                 height={Math.max(3, Math.abs(zeroY - expenseY))}
                 rx="5"
                 fill={`url(#expBar-${uid})`}
@@ -153,8 +170,8 @@ export function WeeklyTrendChart({ weeklySpending = [], dateFormat }) {
           );
         })}
 
-        <polyline className="weekly-expense-line" points={expensesPoints} />
-        {hasBalance ? <polyline className="weekly-budget-line" points={balancePoints} /> : null}
+        <path className="weekly-expense-line" d={expensesCurve} />
+        {hasBalance ? <path className="weekly-budget-line" d={balanceCurve} /> : null}
 
         {weeklySpending.map((day, index) => {
           const x = xForIndex(index);
@@ -166,7 +183,7 @@ export function WeeklyTrendChart({ weeklySpending = [], dateFormat }) {
             index > 0 ? weeklySpending[index - 1].isoDate : null
           );
           const isSelected = index === safeIndex;
-          const hitWidth = Math.max(28, stepWidth * 0.9);
+          const hitWidth = Math.max(26, stepWidth * 0.9);
           return (
             <g
               key={day.isoDate}
@@ -193,20 +210,20 @@ export function WeeklyTrendChart({ weeklySpending = [], dateFormat }) {
                 className={`weekly-expense-point ${isSelected ? 'is-selected' : ''}`}
                 cx={x}
                 cy={expenseY}
-                r={isSelected ? 5 : 3.5}
+                r={isSelected ? 4.8 : 3.4}
               />
               {hasBalance ? (
                 <circle
                   className={`weekly-budget-point ${isSelected ? 'is-selected' : ''}`}
                   cx={x}
                   cy={balanceY}
-                  r={isSelected ? 5 : 3.5}
+                  r={isSelected ? 4.8 : 3.4}
                 />
               ) : null}
               <text
                 className={`weekly-chart-date ${isSelected ? 'is-active' : ''}`}
                 x={x}
-                y="182"
+                y="178"
                 textAnchor="middle"
               >
                 {axisLabel}
@@ -219,7 +236,6 @@ export function WeeklyTrendChart({ weeklySpending = [], dateFormat }) {
       <div className="weekly-chart-legend" aria-label="Chart legend">
         <span><i className="weekly-legend-dot expense-dot" />Expenses</span>
         <span><i className="weekly-legend-dot budget-dot" />{hasBalance ? 'Available Balance' : 'Balance not set'}</span>
-        <span className="weekly-chart-hint">Tap any day to inspect</span>
       </div>
     </div>
   );

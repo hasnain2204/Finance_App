@@ -30,6 +30,7 @@ import { BudgetTypesScreen } from './features/settings/BudgetTypesScreen';
 import { OnboardingScreen } from './features/settings/OnboardingScreen';
 import { PinUnlockScreen, PrivacySecurityScreen } from './features/settings/PrivacySecurityScreen';
 import { useCloudSync } from './services/CloudSyncContext';
+import CloudSyncProvider from './services/CloudSyncProvider';
 import { securityRepository } from './services/securityRepository';
 import { supabaseConfiguration } from './services/supabaseClient';
 
@@ -38,7 +39,6 @@ const NotesScreen = lazy(() => import('./features/notes/NotesScreen').then((m) =
 const ExportDataScreen = lazy(() => import('./features/settings/ExportDataScreen').then((m) => ({ default: m.ExportDataScreen })));
 const RestoreDataScreen = lazy(() => import('./features/settings/RestoreDataScreen').then((m) => ({ default: m.RestoreDataScreen })));
 const CloudAccountPanel = lazy(() => import('./components/CloudAccountPanel'));
-const CloudSyncProvider = lazy(() => import('./services/CloudSyncProvider'));
 
 function App() {
   const app = useFinanceApp();
@@ -61,11 +61,7 @@ function App() {
 
   if (!shouldLoadCloudRuntime) return content;
 
-  return (
-    <Suspense fallback={content}>
-      <CloudSyncProvider repository={app.repository}>{content}</CloudSyncProvider>
-    </Suspense>
-  );
+  return <CloudSyncProvider repository={app.repository}>{content}</CloudSyncProvider>;
 }
 
 function AppContent({ app, activateCloudRuntime }) {
@@ -119,7 +115,7 @@ function AppContent({ app, activateCloudRuntime }) {
   };
 
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     const shell = document.querySelector('.app-shell');
     if (shell) shell.scrollTop = 0;
   }, [tab]);

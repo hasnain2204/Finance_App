@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Plus, Zap } from 'lucide-react';
-import { motion } from 'motion/react';
 import {
   calculateFinanceDashboard,
   calculateSpendingVelocity,
@@ -26,18 +25,35 @@ export function HomeScreen({
   onOpenTransactions,
   onOpenTransaction
 }) {
-  const [showCompactDock, setShowCompactDock] = useState(false);
   const heroRef = useRef(null);
+  const dockRef = useRef(null);
+  const dockButtonRef = useRef(null);
+  const isDockVisibleRef = useRef(false);
 
   useEffect(() => {
     let rafId = null;
+
+    const applyDockVisibility = (visible) => {
+      if (isDockVisibleRef.current === visible) return;
+      isDockVisibleRef.current = visible;
+      const dockNode = dockRef.current;
+      if (dockNode) {
+        dockNode.classList.toggle('is-visible', visible);
+        dockNode.setAttribute('aria-hidden', visible ? 'false' : 'true');
+      }
+      if (dockButtonRef.current) {
+        dockButtonRef.current.tabIndex = visible ? 0 : -1;
+      }
+    };
+
     const measureScroll = () => {
       rafId = null;
       const node = heroRef.current;
       if (!node) return;
       const { bottom } = node.getBoundingClientRect();
-      // Hysteresis (show <= 12px, hide >= 68px) eliminates scroll-boundary oscillation.
-      setShowCompactDock((prev) => (prev ? bottom < 68 : bottom <= 12));
+      // Wide hysteresis band + ref-only DOM class update eliminates scroll re-renders & flicker
+      const nextVisible = isDockVisibleRef.current ? bottom < 84 : bottom <= 16;
+      applyDockVisibility(nextVisible);
     };
 
     const handleScroll = () => {
@@ -82,8 +98,9 @@ export function HomeScreen({
   return (
     <div className="home-dashboard">
       <div
-        className={`compact-hero-dock ${showCompactDock ? 'is-visible' : ''}`}
-        aria-hidden={!showCompactDock}
+        ref={dockRef}
+        className="compact-hero-dock"
+        aria-hidden="true"
       >
         <div className="compact-sticky-stats" aria-label="Pinned balance summary">
           <div className="compact-stat-item">
@@ -112,10 +129,11 @@ export function HomeScreen({
           </div>
         </div>
         <button
+          ref={dockButtonRef}
           type="button"
           className="compact-dock-add"
           onClick={onOpenAddExpense}
-          tabIndex={showCompactDock ? 0 : -1}
+          tabIndex={-1}
           aria-label="Quick add transaction"
           title="Add Transaction"
         >
@@ -128,11 +146,8 @@ export function HomeScreen({
         <p>{new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
       </section>
 
-      <motion.section
+      <section
         ref={heroRef}
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ type: 'spring', stiffness: 360, damping: 28 }}
         className="hero-panel home-summary-card"
         aria-label="Financial summary overview"
       >
@@ -168,11 +183,9 @@ export function HomeScreen({
                 <strong className={isOverBudget ? 'expense' : ''}>{budgetUsedPercent}%</strong>
               </div>
               <div className={`home-budget-progress-track ${isOverBudget ? 'is-over' : ''}`}>
-                <motion.span
+                <span
                   className="home-budget-progress-fill"
-                  initial={{ scaleX: 0 }}
-                  animate={{ scaleX: budgetUsedPercent / 100 }}
-                  transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+                  style={{ transform: `scaleX(${budgetUsedPercent / 100})` }}
                 />
               </div>
             </div>
@@ -196,24 +209,21 @@ export function HomeScreen({
             ) : null}
           </div>
 
-          <motion.button
+          <button
             type="button"
             className="primary-action full hero-add-button"
             onClick={onOpenAddExpense}
-            whileTap={{ scale: 0.98 }}
-            transition={{ type: 'spring', stiffness: 450, damping: 25 }}
           >
             <Plus size={16} /> Add Transaction
-          </motion.button>
+          </button>
         </div>
-      </motion.section>
+      </section>
 
       <Panel className="home-chart-card">
         <PanelHeader>
           <h2>Weekly Analysis</h2>
         </PanelHeader>
         <WeeklyTrendChart weeklySpending={weeklySpending} dateFormat={preferences?.dateFormat} />
-        {/* <p className="chart-footer">Bars show each day’s expenses; lines show cumulative expenses and remaining budget (PKR)</p> */}
       </Panel>
 
       <Panel className="home-recent-card">
