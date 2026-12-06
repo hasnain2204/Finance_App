@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="PWS Finance — Offline-First Personal Wallet and Spending Analytics">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a3b2f" />
+      <stop offset="55%" stop-color="#17634f" />
+      <stop offset="100%" stop-color="#0d493b" />
+    </linearGradient>
+    <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#6ee7b7" />
+      <stop offset="100%" stop-color="#a7f3d0" />
+    </linearGradient>
+    <linearGradient id="areaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#6ee7b7" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#6ee7b7" stop-opacity="0.0" />
+    </linearGradient>
+    <pattern id="gridPattern" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1" />
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="320" rx="24" fill="url(#bgGrad)" />
+  <rect width="1200" height="320" rx="24" fill="url(#gridPattern)" />
+
+  <!-- Subtle Right-Side Fintech Bezier Sparkline -->
+  <path
+    d="M 670 250 C 735 250, 745 190, 800 198 C 855 206, 870 140, 930 148 C 990 156, 1005 92, 1065 104 C 1110 112, 1135 72, 1165 64 L 1165 280 L 670 280 Z"
+    fill="url(#areaGrad)"
+  />
+  <path
+    d="M 670 250 C 735 250, 745 190, 800 198 C 855 206, 870 140, 930 148 C 990 156, 1005 92, 1065 104 C 1110 112, 1135 72, 1165 64"
+    fill="none"
+    stroke="url(#lineGrad)"
+    stroke-width="3.5"
+    stroke-linecap="round"
+  />
+  <path
+    d="M 670 110 C 745 114, 780 132, 855 142 C 930 152, 975 162, 1055 178 C 1105 188, 1135 194, 1165 200"
+    fill="none"
+    stroke="#fbbf24"
+    stroke-width="2.5"
+    stroke-dasharray="7 6"
+    stroke-linecap="round"
+  />
+  <circle cx="800" cy="198" r="5" fill="#a7f3d0" stroke="#0d493b" stroke-width="2" />
+  <circle cx="930" cy="148" r="5" fill="#a7f3d0" stroke="#0d493b" stroke-width="2" />
+  <circle cx="1065" cy="104" r="5.5" fill="#ffffff" stroke="#17634f" stroke-width="2.5" />
+
+  <!-- Wallet Brand Icon -->
+  <g transform="translate(64, 56)">
+    <rect width="58" height="58" rx="16" fill="#ffffff" fill-opacity="0.14" stroke="#ffffff" stroke-opacity="0.22" />
+    <rect x="15" y="17" width="28" height="24" rx="5" fill="none" stroke="#ffffff" stroke-width="2.4" />
+    <path d="M 15 24 H 43" stroke="#ffffff" stroke-width="2.4" />
+    <path d="M 15 30 H 22.5 C 24 30, 25 31.8, 29 31.8 C 33 31.8, 34 30, 35.5 30 H 43" fill="none" stroke="#a7f3d0" stroke-width="2.4" stroke-linecap="round" />
+  </g>
+
+  <!-- Brand Pill -->
+  <g transform="translate(138, 66)">
+    <rect width="194" height="32" rx="16" fill="#ffffff" fill-opacity="0.12" stroke="#a7f3d0" stroke-opacity="0.35" />
+    <circle cx="18" cy="16" r="4.5" fill="#34d399" />
+    <text x="32" y="20.5" fill="#ecfdf5" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="600" letter-spacing="0.4">
+      v2.0.0 · LIVE PWA &amp; ANDROID
+    </text>
+  </g>
+
+  <!-- Title & Tagline -->
+  <text x="64" y="178" fill="#ffffff" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="52" font-weight="800" letter-spacing="-1.2">
+    PWS Finance
+  </text>
+  <text x="64" y="218" fill="#d1fae5" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="20" font-weight="500">
+    Personal Wallet, Spending Velocity &amp; Offline-First Cloud Sync
+  </text>
+
+  <!-- Footer Feature Pills -->
+  <g transform="translate(64, 246)" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="600">
+    <rect x="0" y="0" width="150" height="32" rx="10" fill="#ffffff" fill-opacity="0.1" />
+    <text x="16" y="20.5" fill="#ecfdf5">Zero-Lag IndexedDB</text>
+
+    <rect x="162" y="0" width="150" height="32" rx="10" fill="#ffffff" fill-opacity="0.1" />
+    <text x="178" y="20.5" fill="#ecfdf5">Supabase RLS Sync</text>
+
+    <rect x="324" y="0" width="168" height="32" rx="10" fill="#ffffff" fill-opacity="0.1" />
+    <text x="340" y="20.5" fill="#ecfdf5">Cloudflare Workers</text>
+  </g>
+</svg>
