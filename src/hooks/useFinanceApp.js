@@ -4,7 +4,7 @@ import { defaultCategories, defaultPaymentMethods } from '../data/defaultData';
 import {
   buildMonthlyBudgetTrend,
   buildMonthlyExpenseTrend,
-  buildWeeklyBudgetTrend,
+  buildWeeklyBalanceTrend,
   calculateCumulativeBudgetTotal,
   calculateCategoryExpenseTotals,
   calculateExpenseTotal,
@@ -146,11 +146,12 @@ export function useFinanceApp(repository = financeRepository) {
   )), [filteredTransactions, budgetHistory]);
 
   const weeklySpending = useMemo(() => {
-    return buildWeeklyBudgetTrend(
+    return buildWeeklyBalanceTrend({
       transactions,
-      dashboardFinance.displayedBudget ?? (budgets.some((budget) => budget.categoryId === 'overall') ? fromPaisa(totalBudgetPaisa) : null)
-    );
-  }, [transactions, budgets, totalBudgetPaisa, dashboardFinance.displayedBudget]);
+      budgetHistory,
+      budgets
+    });
+  }, [transactions, budgets, budgetHistory]);
 
   const categoryTotals = useMemo(() => {
     const totalsByCategory = calculateCategoryExpenseTotals(transactions, getLocalDateString().slice(0, 7));

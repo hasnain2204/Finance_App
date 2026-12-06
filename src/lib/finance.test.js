@@ -15,6 +15,8 @@ import {
   buildMonthlyBudgetTrend,
   buildMonthlyExpenseTrend,
   buildWeeklyBudgetTrend,
+  buildWeeklyBalanceTrend,
+  formatWeeklyChartAxisLabel,
   getLocalDateString,
   formatDate,
   validateTransaction,
@@ -846,6 +848,50 @@ describe('finance utilities', () => {
         lightMode: null,
         theme: 'system'
       });
+    });
+
+    it('formats weekly chart axis labels with month once and on month transitions without year', () => {
+      const dates = [
+        '2026-11-30',
+        '2026-12-01',
+        '2026-12-02',
+        '2026-12-03',
+        '2026-12-04',
+        '2026-12-05',
+        '2026-12-06'
+      ];
+      const labels = dates.map((iso, index) => formatWeeklyChartAxisLabel(iso, index > 0 ? dates[index - 1] : null));
+      expect(labels).toEqual(['30 Nov', '1 Dec', '2', '3', '4', '5', '6']);
+
+      const sameMonth = ['2026-12-01', '2026-12-02', '2026-12-03'].map((iso, index, arr) => (
+        formatWeeklyChartAxisLabel(iso, index > 0 ? arr[index - 1] : null)
+      ));
+      expect(sameMonth).toEqual(['1 Dec', '2', '3']);
+    });
+
+    it('builds a seven-day daily expense and historical available balance trend', () => {
+      const trend = buildWeeklyBalanceTrend({
+        transactions: [
+          { type: 'expense', date: '2026-11-20', amount: 5000 },
+          { type: 'expense', date: '2026-12-01', amount: 1000 },
+          { type: 'expense', date: '2026-12-02', amount: 30000 },
+          { type: 'expense', date: '2026-12-03', amount: 500 },
+          { type: 'expense', date: '2026-12-04', amount: 10000 }
+        ],
+        budgetHistory: [
+          { id: 'b1', date: '2026-11-15', amount: toPaisa(60000) }
+        ],
+        budgets: [],
+        endDate: new Date(2026, 11, 6)
+      });
+
+      expect(trend).toHaveLength(7);
+      expect(trend[0]).toMatchObject({ isoDate: '2026-11-30', expenses: 0, remainingBalance: 55000 });
+      expect(trend[1]).toMatchObject({ isoDate: '2026-12-01', expenses: 1000, remainingBalance: 54000 });
+      expect(trend[2]).toMatchObject({ isoDate: '2026-12-02', expenses: 30000, remainingBalance: 24000 });
+      expect(trend[3]).toMatchObject({ isoDate: '2026-12-03', expenses: 500, remainingBalance: 23500 });
+      expect(trend[4]).toMatchObject({ isoDate: '2026-12-04', expenses: 10000, remainingBalance: 13500 });
+      expect(trend[6]).toMatchObject({ isoDate: '2026-12-06', expenses: 0, remainingBalance: 13500 });
     });
   });
 });

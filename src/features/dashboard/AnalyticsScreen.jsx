@@ -254,25 +254,10 @@ export function AnalyticsScreen({
         ))}
       </section>
 
-      {/* 2. Executive Health & Spending Velocity Card */}
+      {/* 2. Executive Health & Financial Velocity Card */}
       <Panel className="analytics-overview">
         <PanelHeader>
-          <div>
-            <p className="eyebrow">
-              {timeRange === 'this-month'
-                ? 'Financial Velocity'
-                : timeRange === 'last-month'
-                  ? 'Historical Performance'
-                  : 'Multi-Period Summary'}
-            </p>
-            <h2>
-              {timeRange === 'this-month'
-                ? 'Pace & Projections'
-                : timeRange === 'last-month'
-                  ? 'Last Month Overview'
-                  : `${timeRangeOptions.find((o) => o.key === timeRange)?.label} Performance`}
-            </h2>
-          </div>
+          <h2>Financial Velocity</h2>
           <div className="analytics-health-badge" title="Budget Adherence Rating">
             <span className="health-score">{activeHealthScore.score !== null ? activeHealthScore.score : '—'}</span>
             <span className="health-label">{activeHealthScore.rating}</span>
@@ -283,30 +268,36 @@ export function AnalyticsScreen({
           <>
             <div className="velocity-summary-grid">
               <div className="velocity-metric-item">
-                <span className="velocity-label">
-                  <Zap size={14} className="velocity-icon" /> Daily Run-Rate
-                </span>
+                <div className="velocity-row-copy">
+                  <span className="velocity-label">
+                    <Zap size={14} className="velocity-icon" /> Daily Run-Rate
+                  </span>
+                  <small className="velocity-sub">Pace per day ({velocity.daysElapsed} days in)</small>
+                </div>
                 <strong className="velocity-value">{formatCurrency(velocity.dailyAverage)}</strong>
-                <small className="velocity-sub">Pace per day ({velocity.daysElapsed} days in)</small>
               </div>
 
               <div className="velocity-metric-item">
-                <span className="velocity-label">
-                  <Clock size={14} className="velocity-icon" /> Est. Month-End
-                </span>
+                <div className="velocity-row-copy">
+                  <span className="velocity-label">
+                    <Clock size={14} className="velocity-icon" /> Est. Month-End
+                  </span>
+                  <small className="velocity-sub">{velocity.message}</small>
+                </div>
                 <strong className={`velocity-value ${velocity.status === 'danger' ? 'danger' : ''}`}>
                   {formatCurrency(velocity.projectedTotal)}
                 </strong>
-                <small className="velocity-sub">{velocity.message}</small>
               </div>
 
               {velocity.safeDailyLimit !== null && velocity.safeDailyLimit > 0 ? (
                 <div className="velocity-metric-item">
-                  <span className="velocity-label">
-                    <CheckCircle2 size={14} className="velocity-icon" /> Safe Daily Limit
-                  </span>
+                  <div className="velocity-row-copy">
+                    <span className="velocity-label">
+                      <CheckCircle2 size={14} className="velocity-icon" /> Safe Daily Limit
+                    </span>
+                    <small className="velocity-sub">Remaining daily allowance</small>
+                  </div>
                   <strong className="velocity-value">{formatCurrency(velocity.safeDailyLimit)}</strong>
-                  <small className="velocity-sub">Remaining daily allowance</small>
                 </div>
               ) : null}
             </div>
@@ -330,27 +321,40 @@ export function AnalyticsScreen({
           <>
             <div className="velocity-summary-grid">
               <div className="velocity-metric-item">
-                <span className="velocity-label">
-                  <Calendar size={14} className="velocity-icon" /> Total Spent
-                </span>
+                <div className="velocity-row-copy">
+                  <span className="velocity-label">
+                    <Calendar size={14} className="velocity-icon" /> Total Spent
+                  </span>
+                  <small className="velocity-sub">Last calendar month</small>
+                </div>
                 <strong className="velocity-value">{formatCurrency(totalSpentInRange)}</strong>
-                <small className="velocity-sub">Last calendar month</small>
               </div>
 
               <div className="velocity-metric-item">
-                <span className="velocity-label">
-                  <Zap size={14} className="velocity-icon" /> Daily Average
-                </span>
+                <div className="velocity-row-copy">
+                  <span className="velocity-label">
+                    <Zap size={14} className="velocity-icon" /> Daily Average
+                  </span>
+                  <small className="velocity-sub">Across {lastMonthDays} days</small>
+                </div>
                 <strong className="velocity-value">
                   {formatCurrency(lastMonthDays > 0 ? totalSpentInRange / lastMonthDays : 0)}
                 </strong>
-                <small className="velocity-sub">Across {lastMonthDays} days</small>
               </div>
 
               <div className="velocity-metric-item">
-                <span className="velocity-label">
-                  <CheckCircle2 size={14} className="velocity-icon" /> Budget Status
-                </span>
+                <div className="velocity-row-copy">
+                  <span className="velocity-label">
+                    <CheckCircle2 size={14} className="velocity-icon" /> Budget Status
+                  </span>
+                  <small className="velocity-sub">
+                    {overallBudget > 0
+                      ? totalSpentInRange <= overallBudget
+                        ? `Saved ${formatCurrency(overallBudget - totalSpentInRange)}`
+                        : `Over by ${formatCurrency(totalSpentInRange - overallBudget)}`
+                      : 'Set a budget for tracking'}
+                  </small>
+                </div>
                 <strong className="velocity-value">
                   {overallBudget > 0
                     ? totalSpentInRange <= overallBudget
@@ -358,13 +362,6 @@ export function AnalyticsScreen({
                       : 'Exceeded'
                     : 'No Budget'}
                 </strong>
-                <small className="velocity-sub">
-                  {overallBudget > 0
-                    ? totalSpentInRange <= overallBudget
-                      ? `Saved ${formatCurrency(overallBudget - totalSpentInRange)}`
-                      : `Over by ${formatCurrency(totalSpentInRange - overallBudget)}`
-                    : 'Set a budget for tracking'}
-                </small>
               </div>
             </div>
 
@@ -389,29 +386,35 @@ export function AnalyticsScreen({
           <>
             <div className="velocity-summary-grid">
               <div className="velocity-metric-item">
-                <span className="velocity-label">
-                  <Calendar size={14} className="velocity-icon" /> Period Total
-                </span>
+                <div className="velocity-row-copy">
+                  <span className="velocity-label">
+                    <Calendar size={14} className="velocity-icon" /> Period Total
+                  </span>
+                  <small className="velocity-sub">{filteredTransactions.length} transactions recorded</small>
+                </div>
                 <strong className="velocity-value">{formatCurrency(totalSpentInRange)}</strong>
-                <small className="velocity-sub">{filteredTransactions.length} transactions recorded</small>
               </div>
 
               <div className="velocity-metric-item">
-                <span className="velocity-label">
-                  <Activity size={14} className="velocity-icon" /> Monthly Average
-                </span>
+                <div className="velocity-row-copy">
+                  <span className="velocity-label">
+                    <Activity size={14} className="velocity-icon" /> Monthly Average
+                  </span>
+                  <small className="velocity-sub">Average across {periodMonthsCount} months</small>
+                </div>
                 <strong className="velocity-value">{formatCurrency(monthlyAverageSpent)}</strong>
-                <small className="velocity-sub">Average across {periodMonthsCount} months</small>
               </div>
 
               <div className="velocity-metric-item">
-                <span className="velocity-label">
-                  <Zap size={14} className="velocity-icon" /> Daily Average
-                </span>
+                <div className="velocity-row-copy">
+                  <span className="velocity-label">
+                    <Zap size={14} className="velocity-icon" /> Daily Average
+                  </span>
+                  <small className="velocity-sub">Per day in this range</small>
+                </div>
                 <strong className="velocity-value">
                   {formatCurrency(totalSpentInRange / Math.max(1, periodMonthsCount * 30))}
                 </strong>
-                <small className="velocity-sub">Per day in this range</small>
               </div>
             </div>
 
@@ -505,10 +508,7 @@ export function AnalyticsScreen({
         {selectedCategoryData ? (
           <section className="category-drilldown-panel" aria-label={`Filtered ledger for ${selectedCategoryData.label}`}>
             <div className="drilldown-header">
-              <div>
-                <p className="eyebrow">Category Drill-Down</p>
-                <h3>{selectedCategoryData.label}</h3>
-              </div>
+              <h3>{selectedCategoryData.label}</h3>
               <button
                 type="button"
                 className="drilldown-close"
@@ -568,10 +568,7 @@ export function AnalyticsScreen({
       {/* 5. Weekday vs Weekend Spending Habits */}
       <Panel className="analytics-section">
         <PanelHeader>
-          <div>
-            <p className="eyebrow">Behavioral Insights</p>
-            <h2>Weekday vs. Weekend Habits</h2>
-          </div>
+          <h2>Weekday vs. Weekend Habits</h2>
         </PanelHeader>
 
         <div className="habit-split-container">
@@ -599,20 +596,24 @@ export function AnalyticsScreen({
 
           <div className="habit-metrics-grid">
             <div className="habit-metric-box weekday">
-              <span className="dot weekday-dot" />
-              <div>
-                <span>Weekdays (Mon–Fri)</span>
-                <strong>{formatCurrency(weekdayWeekend.weekdayTotal)}</strong>
-                <small>{weekdayWeekend.weekdayCount} transactions ({Math.round(weekdayWeekend.weekdayPercent)}%)</small>
+              <div className="habit-row-left">
+                <span className="dot weekday-dot" />
+                <div>
+                  <span>Weekdays (Mon–Fri)</span>
+                  <small>{weekdayWeekend.weekdayCount} transactions ({Math.round(weekdayWeekend.weekdayPercent)}%)</small>
+                </div>
               </div>
+              <strong>{formatCurrency(weekdayWeekend.weekdayTotal)}</strong>
             </div>
             <div className="habit-metric-box weekend">
-              <span className="dot weekend-dot" />
-              <div>
-                <span>Weekends (Sat–Sun)</span>
-                <strong>{formatCurrency(weekdayWeekend.weekendTotal)}</strong>
-                <small>{weekdayWeekend.weekendCount} transactions ({Math.round(weekdayWeekend.weekendPercent)}%)</small>
+              <div className="habit-row-left">
+                <span className="dot weekend-dot" />
+                <div>
+                  <span>Weekends (Sat–Sun)</span>
+                  <small>{weekdayWeekend.weekendCount} transactions ({Math.round(weekdayWeekend.weekendPercent)}%)</small>
+                </div>
               </div>
+              <strong>{formatCurrency(weekdayWeekend.weekendTotal)}</strong>
             </div>
           </div>
         </div>
@@ -732,10 +733,17 @@ export function AnalyticsScreen({
         <div className="monthly-trend-chart" role="img" aria-label={`Expense totals for ${trendMonthsCount} months`}>
           {dynamicMonthlyTrend.map((month) => {
             const barHeight = month.amount > 0 ? Math.max(8, (month.amount / activeHighestTrend) * 100) : 0;
+            const compactLabel = month.amount >= 1_000_000
+              ? `${(month.amount / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
+              : month.amount >= 1000
+                ? `${(month.amount / 1000).toFixed(1).replace(/\.0$/, '')}k`
+                : month.amount > 0
+                  ? String(Math.round(month.amount))
+                  : '—';
             return (
               <div className="monthly-trend-column" key={month.month}>
                 <strong title={`${month.month}: ${formatCurrency(month.amount)}`}>
-                  {month.amount ? formatCurrency(month.amount) : '—'}
+                  {compactLabel}
                 </strong>
                 <div className="monthly-trend-track">
                   <span style={{ height: `${barHeight}%` }} />

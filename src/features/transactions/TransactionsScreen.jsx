@@ -133,10 +133,6 @@ export function TransactionsScreen({
 
   return (
     <div className="stacked-blocks transactions-view-shell">
-      <div className="screen-page-header">
-        <h2 className="screen-page-title">Transaction history</h2>
-      </div>
-
       {transactionHistory.length > 0 ? (
         <section className="transactions-filter-bar" aria-label="Search and filter transactions">
           <div className="transactions-search-box">

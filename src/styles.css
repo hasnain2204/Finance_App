@@ -2765,20 +2765,40 @@ html.dark .notes-topbar-button:hover {
   min-height: 76px;
   align-items: center;
   gap: 12px;
-  padding: 11px 2px;
+  padding: 11px 6px;
   border: 0;
   border-bottom: 1px solid var(--color-outline);
+  border-radius: 10px;
   background: transparent;
   text-align: left;
-  transition: background-color var(--motion-fast) ease;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--motion-fast) ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    color var(--motion-fast) ease;
 }
 
 .transaction-item:last-child {
   border-bottom: 0;
 }
 
-.transaction-item:hover {
-  background: var(--color-background);
+.transaction-item:hover,
+.transaction-item:focus-visible {
+  background: rgb(23 99 79 / 8%);
+  outline: none;
+}
+
+.transaction-item:active {
+  background: rgb(23 99 79 / 14%);
+  transform: scale(0.992);
+}
+
+.transaction-item:hover .transaction-title,
+.transaction-item:active .transaction-title,
+.transaction-item:hover .transaction-copy strong,
+.transaction-item:active .transaction-copy strong {
+  color: var(--color-primary);
 }
 
 .transaction-icon,
@@ -5261,32 +5281,51 @@ button.more-row:hover {
 
 .velocity-summary-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin-top: 8px;
 }
 
 .velocity-metric-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-outline);
+  border-radius: 0;
+  background: transparent;
+}
+
+.velocity-metric-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 4px;
+}
+
+.velocity-row-copy {
   display: grid;
-  gap: 4px;
-  padding: 12px;
-  border-radius: var(--radius-small);
-  background: var(--color-surface-low);
-  border: 1px solid var(--color-outline);
+  gap: 2px;
+  min-width: 0;
 }
 
 .velocity-label {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 0.74rem;
-  color: var(--color-text-muted);
-  font-weight: 500;
+  gap: 5px;
+  font-size: 0.84rem;
+  color: var(--color-text);
+  font-weight: 600;
 }
 
 .velocity-value {
-  font-size: 1.15rem;
+  font-size: 1.05rem;
+  font-weight: 700;
   color: var(--color-text);
+  white-space: nowrap;
+  flex-shrink: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .velocity-value.danger {
@@ -5294,7 +5333,7 @@ button.more-row:hover {
 }
 
 .velocity-sub {
-  font-size: 0.7rem;
+  font-size: 0.74rem;
   color: var(--color-text-muted);
 }
 
@@ -5380,22 +5419,24 @@ button.more-row:hover {
 
 .category-drilldown-panel {
   margin-top: 18px;
-  padding: 16px;
-  border-radius: var(--radius-medium);
-  background: var(--color-surface-low);
-  border: 1px solid var(--color-outline);
+  padding: 16px 0 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--color-outline);
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 
 .drilldown-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
+  gap: 12px;
 }
 
 .drilldown-header h3 {
-  margin: 2px 0 0;
+  margin: 0;
   font-size: 1.15rem;
 }
 
@@ -5416,15 +5457,17 @@ button.more-row:hover {
 .drilldown-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding: 10px;
-  border-radius: var(--radius-small);
-  background: var(--color-surface);
+  gap: 10px;
+  padding: 8px 0 12px;
+  border-radius: 0;
+  background: transparent;
+  border-bottom: 1px solid var(--color-outline);
 }
 
 .drilldown-metrics div {
   display: grid;
-  gap: 2px;
+  gap: 3px;
+  min-width: 0;
 }
 
 .drilldown-metrics span {
@@ -5433,13 +5476,15 @@ button.more-row:hover {
 }
 
 .drilldown-metrics strong {
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   color: var(--color-primary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .drilldown-transactions-list {
   display: grid;
-  gap: 6px;
+  gap: 0;
 }
 
 .drilldown-tx-row {
@@ -5447,17 +5492,38 @@ button.more-row:hover {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 12px;
-  border-radius: var(--radius-small);
-  background: var(--color-surface);
-  border: 1px solid var(--color-outline);
+  gap: 12px;
+  padding: 11px 4px;
+  border-radius: 8px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-outline);
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--motion-fast) ease;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--motion-fast) ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.drilldown-tx-row:hover {
-  background: var(--color-surface-high);
+.drilldown-tx-row:last-child {
+  border-bottom: 0;
+}
+
+.drilldown-tx-row > :last-child {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.drilldown-tx-row:hover,
+.drilldown-tx-row:focus-visible {
+  background: rgb(23 99 79 / 8%);
+  outline: none;
+}
+
+.drilldown-tx-row:active {
+  background: rgb(23 99 79 / 14%);
+  transform: scale(0.992);
 }
 
 .drilldown-tx-row .tx-copy {
@@ -5507,17 +5573,38 @@ button.more-row:hover {
 
 .habit-metrics-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
 }
 
 .habit-metric-box {
   display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-outline);
+}
+
+.habit-metric-box:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+
+.habit-row-left {
+  display: flex;
+  align-items: center;
   gap: 10px;
-  padding: 12px;
-  border-radius: var(--radius-small);
-  background: var(--color-surface-low);
-  border: 1px solid var(--color-outline);
+  min-width: 0;
+}
+
+.habit-row-left > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 
 .habit-metric-box .dot {
@@ -5525,7 +5612,6 @@ button.more-row:hover {
   height: 10px;
   border-radius: 50%;
   flex-shrink: 0;
-  margin-top: 4px;
 }
 
 .habit-metric-box .dot.weekday-dot {
@@ -5536,24 +5622,22 @@ button.more-row:hover {
   background: #52a88a;
 }
 
-.habit-metric-box div {
-  display: grid;
-  gap: 3px;
-}
-
 .habit-metric-box span {
-  font-size: 0.74rem;
-  color: var(--color-text-muted);
-  font-weight: 500;
+  font-size: 0.84rem;
+  color: var(--color-text);
+  font-weight: 600;
 }
 
 .habit-metric-box strong {
-  font-size: 1.05rem;
+  font-size: 1rem;
   color: var(--color-text);
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .habit-metric-box small {
-  font-size: 0.69rem;
+  font-size: 0.72rem;
   color: var(--color-text-muted);
 }
 
@@ -5828,11 +5912,19 @@ html.dark,
     color: var(--color-text) !important;
   }
 
-  /* Transaction item hover */
+  /* Transaction item hover & active feedback */
   .transaction-item:hover,
+  .transaction-item:focus-visible,
+  .drilldown-tx-row:hover,
+  .drilldown-tx-row:focus-visible,
   .budget-item:hover,
   .history-row:hover {
     background: var(--color-surface-high);
+  }
+
+  .transaction-item:active,
+  .drilldown-tx-row:active {
+    background: rgb(62 207 162 / 14%);
   }
 
   /* Custom dropdowns */

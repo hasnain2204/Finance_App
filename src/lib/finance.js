@@ -127,6 +127,86 @@ export function buildWeeklyBudgetTrend(transactions = [], budgetAmount = null, e
   });
 }
 
+export function formatWeeklyChartAxisLabel(isoDate, previousIsoDate = null) {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(isoDate))) return '';
+  const [year, month, day] = String(isoDate).split('-').map(Number);
+  const dateObj = new Date(year, month - 1, day);
+  if (Number.isNaN(dateObj.getTime())) return '';
+
+  const prevMonth = previousIsoDate && /^\d{4}-\d{2}-\d{2}$/.test(String(previousIsoDate))
+    ? Number(String(previousIsoDate).split('-')[1])
+    : null;
+
+  if (prevMonth === null || month !== prevMonth) {
+    const monthShort = dateObj.toLocaleDateString('en-GB', { month: 'short' });
+    return `${day} ${monthShort}`;
+  }
+  return String(day);
+}
+
+export function buildWeeklyBalanceTrend({
+  transactions = [],
+  budgetHistory = [],
+  budgets = [],
+  endDate = new Date()
+} = {}) {
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate() - (6 - index));
+    return { date, isoDate: getLocalDateString(date), expenses: 0 };
+  });
+
+  for (const transaction of transactions) {
+    if (transaction.type !== 'expense' || !transaction.date) continue;
+    const day = days.find((item) => item.isoDate === transaction.date);
+    if (day) day.expenses += Number(transaction.amount || 0);
+  }
+
+  const validBudgetEntries = [...budgetHistory].filter(
+    (entry) => entry && !entry.isDeleted && !entry.deletedAt && entry.amount !== null && entry.amount !== undefined && !isNaN(Number(entry.amount))
+  );
+  const hasBudgetHistory = validBudgetEntries.length > 0;
+  const hasOverallLegacy = budgets.some((b) => b.categoryId === 'overall');
+  const hasIncome = transactions.some((tx) => tx.type === 'income');
+  const hasBalanceData = hasBudgetHistory || hasOverallLegacy || hasIncome;
+
+  const overallLegacyBudget = budgets.find((b) => b.id === 'budget-all-overall' || b.categoryId === 'overall');
+  const legacyDepositAmount = !hasBudgetHistory && hasOverallLegacy
+    ? fromPaisa(Number(overallLegacyBudget?.amount || 0))
+    : 0;
+
+  return days.map((day) => {
+    if (!hasBalanceData) {
+      return {
+        date: day.date,
+        isoDate: day.isoDate,
+        expenses: day.expenses,
+        remainingBalance: null
+      };
+    }
+
+    const depositsUpToDay = hasBudgetHistory
+      ? validBudgetEntries
+          .filter((entry) => !entry.date || entry.date <= day.isoDate)
+          .reduce((sum, entry) => sum + fromPaisa(Number(entry.amount || 0)), 0)
+      : legacyDepositAmount;
+
+    const incomeUpToDay = transactions
+      .filter((tx) => tx.type === 'income' && (!tx.date || tx.date <= day.isoDate))
+      .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+
+    const expensesUpToDay = transactions
+      .filter((tx) => tx.type === 'expense' && (!tx.date || tx.date <= day.isoDate))
+      .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+
+    return {
+      date: day.date,
+      isoDate: day.isoDate,
+      expenses: day.expenses,
+      remainingBalance: depositsUpToDay + incomeUpToDay - expensesUpToDay
+    };
+  });
+}
+
 export function buildMonthlyExpenseTrend(transactions = [], monthCount = 6, endDate = new Date()) {
   const count = Math.max(1, Math.floor(Number(monthCount) || 1));
   const months = Array.from({ length: count }, (_, index) => {

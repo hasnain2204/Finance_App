@@ -86,5 +86,6 @@ describe('TransactionsScreen search and filtering', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Budgets' }));
     expect(screen.getByText('Salary')).toBeTruthy();
     expect(screen.queryByText(/Morning Coffee/)).toBeNull();
+    expect(screen.queryByText('Transaction history')).toBeNull();
   });
 });
