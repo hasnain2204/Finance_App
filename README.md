@@ -3,13 +3,13 @@
 
   <br /><br />
 
-  <h1>PWS Finance — Personal Wallet &amp; Spending</h1>
+  <h1>Personal Finance - PFA</h1>
   <p>
-    <strong>An offline-first personal finance, budgeting velocity, and encrypted notes app built for Web PWA and Android, powered by React 19, Dexie/SQLite, Supabase RLS, and Cloudflare Workers.</strong>
+    <strong>Personal finance, budgeting velocity, and encrypted notes app built for Web PWA and Android, powered by React 19, Dexie/SQLite, Supabase RLS, and Cloudflare Workers.</strong>
   </p>
 
   <p>
-    <a href="https://pws-finance.pashadev804.workers.dev">
+    <a href="https://finance-app.mhasnainmaqsood.workers.dev/">
       <img src="https://img.shields.io/badge/Live_Demo-Cloudflare_Workers-17634f?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Live Demo on Cloudflare Workers" />
     </a>
     <img src="https://img.shields.io/badge/Version-2.0.0-0d493b?style=for-the-badge" alt="Version 2.0.0" />
@@ -20,7 +20,7 @@
   </p>
 
   <p>
-    <a href="https://pws-finance.pashadev804.workers.dev">Launch Live App</a> &nbsp;·&nbsp;
+    <a href="https://finance-app.mhasnainmaqsood.workers.dev/">Launch Live App</a> &nbsp;·&nbsp;
     <a href="#-visual-showcase">Visual Showcase</a> &nbsp;·&nbsp;
     <a href="#-system-architecture">Architecture</a> &nbsp;·&nbsp;
     <a href="#-offline-first-sync-lifecycle">Sync Engine</a> &nbsp;·&nbsp;
@@ -100,7 +100,7 @@ flowchart LR
 
 ## 🔄 Offline-First Sync Lifecycle
 
-PWS works **100% offline first**. Local expenses, budgets, and categories always commit immediately to device storage, then synchronize deterministically in foreign-key-safe parent-before-child order whenever a cloud account is connected and online:
+PFA works **100% offline first**. Local expenses, budgets, and categories always commit immediately to device storage, then synchronize deterministically in foreign-key-safe parent-before-child order whenever a cloud account is connected and online:
 
 ```mermaid
 sequenceDiagram
