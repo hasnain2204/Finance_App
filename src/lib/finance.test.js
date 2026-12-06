@@ -833,5 +833,19 @@ describe('finance utilities', () => {
         expect(nextMonthRes.remainingBudget).toBe(97000);
       });
     });
+
+    it('accepts supported non-PKR currencies and system theme preferences in backups', () => {
+      const data = completeBackupData();
+      data.preferences[0].currency = 'USD';
+      data.preferences[0].lightMode = null;
+      data.preferences[0].theme = 'system';
+
+      const normalized = normalizeBackupData({ version: 4, ...data });
+      expect(normalized.preferences[0]).toMatchObject({
+        currency: 'USD',
+        lightMode: null,
+        theme: 'system'
+      });
+    });
   });
 });

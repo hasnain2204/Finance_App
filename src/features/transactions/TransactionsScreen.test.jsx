@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
-import { groupTransactionsByDateBuckets } from './TransactionsScreen';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { TransactionsScreen, groupTransactionsByDateBuckets } from './TransactionsScreen';
 
 describe('groupTransactionsByDateBuckets', () => {
   const baseNow = new Date('2026-11-16T12:00:00Z');
@@ -54,5 +55,36 @@ describe('groupTransactionsByDateBuckets', () => {
     expect(groups).toHaveLength(1);
     expect(groups[0].title).toBe('Last Month');
     expect(groups[0].items.map((item) => item.id)).toEqual(['tx-backdated']);
+  });
+});
+
+describe('TransactionsScreen search and filtering', () => {
+  it('filters transactions by search query and entry type pill', () => {
+    const history = [
+      { id: 1, historyType: 'expense', title: 'Morning Coffee', categoryId: 'cat-food', paymentMethodId: 'pm-cash', amount: 450, date: '2026-12-06' },
+      { id: 2, historyType: 'expense', title: 'Uber Ride', categoryId: 'cat-travel', paymentMethodId: 'pm-card', amount: 1200, date: '2026-12-06' },
+      { id: 3, historyType: 'budget', entryType: 'addition', budgetCategory: 'Salary', description: 'Monthly Deposit', amount: 5000000, date: '2026-12-06' }
+    ];
+    render(
+      <TransactionsScreen
+        transactionHistory={history}
+        categoryMap={{ 'cat-food': { id: 'cat-food', name: 'Food' }, 'cat-travel': { id: 'cat-travel', name: 'Transport' } }}
+        paymentMap={{ 'pm-cash': { id: 'pm-cash', name: 'Cash' }, 'pm-card': { id: 'pm-card', name: 'Card' } }}
+        dateFormat="DD MMM YYYY"
+        onOpenAddExpense={vi.fn()}
+        onOpenBudget={vi.fn()}
+        onOpenTransaction={vi.fn()}
+      />
+    );
+
+    const searchInput = screen.getByRole('searchbox', { name: /Search transactions/i });
+    fireEvent.change(searchInput, { target: { value: 'Coffee' } });
+    expect(screen.getByText(/Morning Coffee/)).toBeTruthy();
+    expect(screen.queryByText(/Uber Ride/)).toBeNull();
+
+    fireEvent.change(searchInput, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Budgets' }));
+    expect(screen.getByText('Salary')).toBeTruthy();
+    expect(screen.queryByText(/Morning Coffee/)).toBeNull();
   });
 });

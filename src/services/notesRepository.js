@@ -69,10 +69,15 @@ export function createNotesRepository(storage) {
       createdAt: new Date().toISOString(),
       snapshotAt: previous.updatedAt
     });
+    let keptForNote = 0;
+    const prunedRevisions = revisions.filter((revision) => {
+      if (revision.noteId !== previous.id) return true;
+      keptForNote += 1;
+      return keptForNote <= MAX_REVISIONS_PER_NOTE;
+    });
     writeArray(
       revisionsStorageKey,
-      revisions.filter((revision) => revision.noteId !== previous.id ||
-        revisions.indexOf(revision) < MAX_REVISIONS_PER_NOTE),
+      prunedRevisions,
       'Note history could not be saved.'
     );
   };

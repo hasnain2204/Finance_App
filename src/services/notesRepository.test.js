@@ -83,4 +83,29 @@ describe('notesRepository', () => {
     expect(repository.listTrash()).toEqual([]);
     expect(repository.list()).toEqual([]);
   });
+
+  it('caps revision history per note rather than across all notes combined', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+
+      repository.save({ id: 'note-b', title: 'B0', body: 'B0', updatedAt: new Date().toISOString() });
+      vi.advanceTimersByTime(70_000);
+      repository.save({ id: 'note-b', title: 'B1', body: 'B1', updatedAt: new Date().toISOString() });
+
+      repository.save({ id: 'note-a', title: 'A0', body: 'A0', updatedAt: new Date().toISOString() });
+      for (let i = 1; i <= 32; i += 1) {
+        vi.advanceTimersByTime(70_000);
+        repository.save({ id: 'note-a', title: `A${i}`, body: `A${i}`, updatedAt: new Date().toISOString() });
+      }
+
+      vi.advanceTimersByTime(70_000);
+      repository.save({ id: 'note-b', title: 'B2', body: 'B2', updatedAt: new Date().toISOString() });
+
+      expect(repository.listRevisions('note-a')).toHaveLength(30);
+      expect(repository.listRevisions('note-b')).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

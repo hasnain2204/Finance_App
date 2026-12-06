@@ -23,6 +23,7 @@ import {
   formatCurrency,
   formatDate,
   fromPaisa,
+  getGlobalCurrency,
   getLocalDateString
 } from '../../lib/finance';
 import { CategoryIcon, EmptyState, Panel, PanelHeader } from '../../components/ui';
@@ -30,6 +31,7 @@ import { CategoryIcon, EmptyState, Panel, PanelHeader } from '../../components/u
 export function AnalyticsScreen({
   transactions = [],
   totalBudgetPaisa = 0,
+  monthlyBudget,
   monthlyExpense = 0,
   monthlyExpenseTrend = [],
   monthlyBudgetTrend = [],
@@ -38,13 +40,17 @@ export function AnalyticsScreen({
   categoryMap = {},
   paymentMap = {},
   dateFormat = 'DD MMM YYYY',
+  currency,
   onOpenTransaction,
   budgetAnalysisRef
 }) {
   const [timeRange, setTimeRange] = useState('this-month');
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
 
-  const overallBudget = fromPaisa(totalBudgetPaisa);
+  const activeCurrency = (currency || getGlobalCurrency() || 'PKR').toUpperCase();
+  const overallBudget = monthlyBudget !== undefined
+    ? Number(monthlyBudget || 0)
+    : fromPaisa(totalBudgetPaisa);
   const currentDate = useMemo(() => new Date(), []);
   const currentMonth = useMemo(() => getLocalDateString(currentDate).slice(0, 7), [currentDate]);
   const previousMonthDate = useMemo(() => new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1), [currentDate]);
@@ -531,11 +537,11 @@ export function AnalyticsScreen({
 
             <div className="drilldown-transactions-list">
               {selectedCategoryTransactions.slice(0, 5).map((tx) => (
-                <div
+                <button
+                  type="button"
                   key={tx.id}
                   className="drilldown-tx-row"
                   onClick={() => onOpenTransaction && onOpenTransaction(tx)}
-                  role={onOpenTransaction ? 'button' : undefined}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <div className="transaction-icon expense" style={{ width: 34, height: 34, flexShrink: 0 }}>
@@ -547,7 +553,7 @@ export function AnalyticsScreen({
                     </div>
                   </div>
                   <strong className="tx-amount">{formatCurrency(tx.amount)}</strong>
-                </div>
+                </button>
               ))}
             </div>
             {selectedCategoryTransactions.length > 5 ? (
@@ -739,7 +745,7 @@ export function AnalyticsScreen({
             );
           })}
         </div>
-        <p className="analytics-footnote">Expense totals by month · PKR</p>
+        <p className="analytics-footnote">Expense totals by month · {activeCurrency}</p>
       </Panel>
     </div>
   );

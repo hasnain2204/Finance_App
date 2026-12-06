@@ -104,7 +104,9 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
     recorder?.stream.getTracks().forEach((track) => track.stop());
   }, []);
 
-  const selectedNote = notes.find((note) => note.id === selectedNoteId) || null;
+  const selectedNote = notes.find((note) => note.id === selectedNoteId) ||
+    trash.find((note) => note.id === selectedNoteId) || null;
+  const isViewingTrashNote = Boolean(selectedNote?.deletedAt);
   const visibleNotes = useMemo(() => (showTrash ? trash : notes)
     .filter((note) => showTrash
       ? Boolean(note.deletedAt)
@@ -427,36 +429,52 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
             <ArrowLeft size={22} />
           </button>
           <div className="topbar-actions">
-            <button
-              type="button"
-              className={`more-button ${selectedNote.pinned ? 'notes-action-active' : ''}`}
-              onClick={() => updateNote({ pinned: !selectedNote.pinned })}
-              aria-label={selectedNote.pinned ? 'Unpin note' : 'Pin note'}
-              title={selectedNote.pinned ? 'Unpin note' : 'Pin note'}
-            >
-              <Pin size={19} />
-            </button>
-            <button type="button" className="more-button" onClick={loadHistory} aria-label="Note history" title="Note history">
-              <History size={19} />
-            </button>
-            <button
-              type="button"
-              className="more-button"
-              onClick={() => updateNote({ archived: !selectedNote.archived })}
-              aria-label={selectedNote.archived ? 'Unarchive note' : 'Archive note'}
-              title={selectedNote.archived ? 'Unarchive note' : 'Archive note'}
-            >
-              {selectedNote.archived ? <ArchiveRestore size={20} /> : <Archive size={20} />}
-            </button>
-            <button
-              type="button"
-              className="more-button notes-delete-action"
-              onClick={() => setShowDeleteConfirm(true)}
-              aria-label="Delete note"
-              title="Delete note"
-            >
-              <Trash2 size={19} />
-            </button>
+            {isViewingTrashNote ? (
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => {
+                  handleRestore(selectedNote);
+                  setSelectedNoteId(null);
+                }}
+                aria-label="Restore note"
+              >
+                Restore note
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={`more-button ${selectedNote.pinned ? 'notes-action-active' : ''}`}
+                  onClick={() => updateNote({ pinned: !selectedNote.pinned })}
+                  aria-label={selectedNote.pinned ? 'Unpin note' : 'Pin note'}
+                  title={selectedNote.pinned ? 'Unpin note' : 'Pin note'}
+                >
+                  <Pin size={19} />
+                </button>
+                <button type="button" className="more-button" onClick={loadHistory} aria-label="Note history" title="Note history">
+                  <History size={19} />
+                </button>
+                <button
+                  type="button"
+                  className="more-button"
+                  onClick={() => updateNote({ archived: !selectedNote.archived })}
+                  aria-label={selectedNote.archived ? 'Unarchive note' : 'Archive note'}
+                  title={selectedNote.archived ? 'Unarchive note' : 'Archive note'}
+                >
+                  {selectedNote.archived ? <ArchiveRestore size={20} /> : <Archive size={20} />}
+                </button>
+                <button
+                  type="button"
+                  className="more-button notes-delete-action"
+                  onClick={() => setShowDeleteConfirm(true)}
+                  aria-label="Delete note"
+                  title="Delete note"
+                >
+                  <Trash2 size={19} />
+                </button>
+              </>
+            )}
           </div>
         </header>
 
@@ -527,14 +545,21 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
             onChange={(event) => updateNote({ title: event.target.value })}
             placeholder="Title"
             aria-label="Note title"
+            readOnly={isViewingTrashNote}
           />
-          <Suspense fallback={<div className="notes-editor-loading" role="status">Opening editor…</div>}>
-            <NoteEditor
-              key={selectedNote.id}
-              note={selectedNote}
-              onChange={updateNote}
-            />
-          </Suspense>
+          {isViewingTrashNote ? (
+            <div className="notes-trash-preview-body">
+              <p>{selectedNote.body || 'No additional text'}</p>
+            </div>
+          ) : (
+            <Suspense fallback={<div className="notes-editor-loading" role="status">Opening editor…</div>}>
+              <NoteEditor
+                key={selectedNote.id}
+                note={selectedNote}
+                onChange={updateNote}
+              />
+            </Suspense>
+          )}
           {(selectedNote.attachments || []).length ? (
             <section className="notes-attachments" aria-label="Note attachments">
               <h2>Attachments</h2>

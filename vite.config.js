@@ -31,6 +31,22 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5173
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('@supabase')) return 'vendor-supabase';
+          if (id.includes('jspdf')) return 'vendor-jspdf';
+          if (id.includes('html2canvas')) return 'vendor-html2canvas';
+          if (id.includes('@tiptap') || id.includes('prosemirror')) return 'vendor-tiptap';
+          if (id.includes('motion') || id.includes('framer-motion')) return 'vendor-motion';
+          if (id.includes('dexie')) return 'vendor-dexie';
+          return undefined;
+        }
+      }
+    }
+  },
   test: {
     environment: 'jsdom',
     globals: true,

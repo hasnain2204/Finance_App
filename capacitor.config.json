@@ -1,6 +1,6 @@
 {
   "appId": "com.pwsv1.finance",
-  "appName": "PWS V1",
+  "appName": "PWS",
   "webDir": "dist",
   "server": {
     "androidScheme": "https"

@@ -70,14 +70,28 @@ function toWireRecord(collection, row) {
       budget_category: row.budgetCategory ?? null,
       entry_type: row.entryType ?? null
     };
-    case 'preferences': return {
-      currency: row.currency ?? null,
-      light_mode: row.lightMode ?? null,
-      name: row.name ?? null,
-      onboarding_completed: row.onboardingCompleted ?? null,
-      date_format: row.dateFormat ?? null,
-      notifications_enabled: row.notificationsEnabled ?? null
-    };
+    case 'preferences': {
+      const hasUiSettings = row.categoryOrder || row.paymentMethodOrder || row.budgetTypes;
+      return {
+        currency: row.currency ?? null,
+        light_mode: row.lightMode ?? null,
+        theme: row.theme ?? null,
+        name: row.name ?? null,
+        onboarding_completed: row.onboardingCompleted ?? null,
+        date_format: row.dateFormat ?? null,
+        notifications_enabled: row.notificationsEnabled ?? null,
+        default_category_id: row.defaultCategoryId ?? null,
+        default_payment_method_id: row.defaultPaymentMethodId ?? null,
+        default_budget_type_id: row.defaultBudgetTypeId ?? null,
+        ui_settings: hasUiSettings
+          ? {
+              categoryOrder: row.categoryOrder ?? null,
+              paymentMethodOrder: row.paymentMethodOrder ?? null,
+              budgetTypes: row.budgetTypes ?? null
+            }
+          : null
+      };
+    }
     default: throw new Error(`Unsupported sync collection: ${collection}`);
   }
 }
@@ -99,9 +113,17 @@ function toRemoteWireRecord(collection, row) {
     description: row.description || '', budget_category: row.budget_category ?? null, entry_type: row.entry_type ?? null
   };
   if (collection === 'preferences') return {
-    currency: row.currency ?? null, light_mode: row.light_mode ?? null, name: row.name ?? null,
-    onboarding_completed: row.onboarding_completed ?? null, date_format: row.date_format ?? null,
-    notifications_enabled: row.notifications_enabled ?? null
+    currency: row.currency ?? null,
+    light_mode: row.light_mode ?? null,
+    theme: row.theme ?? null,
+    name: row.name ?? null,
+    onboarding_completed: row.onboarding_completed ?? null,
+    date_format: row.date_format ?? null,
+    notifications_enabled: row.notifications_enabled ?? null,
+    default_category_id: row.default_category_id ?? null,
+    default_payment_method_id: row.default_payment_method_id ?? null,
+    default_budget_type_id: row.default_budget_type_id ?? null,
+    ui_settings: row.ui_settings ?? null
   };
   throw new Error(`Unsupported sync collection: ${collection}`);
 }
@@ -110,7 +132,14 @@ function wireRecordsEqual(collection, local, remote) {
   const localWire = toWireRecord(collection, local);
   const remoteWire = toRemoteWireRecord(collection, remote);
   const keys = Object.keys(localWire).sort();
-  return keys.every((key) => (localWire[key] ?? null) === (remoteWire[key] ?? null));
+  return keys.every((key) => {
+    const a = localWire[key] ?? null;
+    const b = remoteWire[key] ?? null;
+    if (a && b && typeof a === 'object' && typeof b === 'object') {
+      return JSON.stringify(a) === JSON.stringify(b);
+    }
+    return a === b;
+  });
 }
 
 async function findBySyncId(database, collection, syncId) {
@@ -194,15 +223,23 @@ async function fromWireRecord(database, collection, remote) {
     };
   }
   if (collection === 'preferences') {
+    const uiSettings = remote.ui_settings && typeof remote.ui_settings === 'object' ? remote.ui_settings : {};
     return {
       id: existing?.id || 'app',
       syncId: remote.sync_id,
       currency: remote.currency,
       lightMode: remote.light_mode,
+      ...(remote.theme ? { theme: remote.theme } : {}),
       name: remote.name,
       onboardingCompleted: remote.onboarding_completed,
       dateFormat: remote.date_format,
-      notificationsEnabled: remote.notifications_enabled
+      notificationsEnabled: remote.notifications_enabled,
+      ...(remote.default_category_id ? { defaultCategoryId: remote.default_category_id } : {}),
+      ...(remote.default_payment_method_id ? { defaultPaymentMethodId: remote.default_payment_method_id } : {}),
+      ...(remote.default_budget_type_id ? { defaultBudgetTypeId: remote.default_budget_type_id } : {}),
+      ...(Array.isArray(uiSettings.categoryOrder) ? { categoryOrder: uiSettings.categoryOrder } : {}),
+      ...(Array.isArray(uiSettings.paymentMethodOrder) ? { paymentMethodOrder: uiSettings.paymentMethodOrder } : {}),
+      ...(Array.isArray(uiSettings.budgetTypes) ? { budgetTypes: uiSettings.budgetTypes } : {})
     };
   }
   throw new Error(`Unsupported sync collection: ${collection}`);
@@ -679,7 +716,7 @@ export function createFinanceSyncService({
     }
 
     // Default to keeping local changes, aligning baseRevision to remote revision
-    await resolveConflict(conflict.id, 'local', userId);
+    await resolveConflict(conflict.id, 'local', userId, { syncAfter: false });
   };
 
   const syncNow = async (userId) => {
@@ -737,7 +774,7 @@ export function createFinanceSyncService({
     }
   };
 
-  const resolveConflict = async (conflictId, resolution, userId) => {
+  const resolveConflict = async (conflictId, resolution, userId, { syncAfter = true } = {}) => {
     await assertOwner(userId);
     if (!['local', 'remote'].includes(resolution)) throw new Error('Choose either the local or remote version.');
     const conflict = await database.syncConflicts.get(conflictId);
@@ -795,6 +832,7 @@ export function createFinanceSyncService({
       }
       await database.syncConflicts.update(conflict.id, { status: 'resolved-local', resolvedAt: now().toISOString() });
     });
+    if (!syncAfter) return { status: await getStatus({ userId }) };
     return syncNow(userId);
   };
 

@@ -5,12 +5,11 @@ import {
   Ellipsis,
   House,
   Lightbulb,
-  Plus,
   WalletCards
 } from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useFinanceApp, navItems } from './hooks/useFinanceApp';
 import { HomeScreen } from './features/dashboard/HomeScreen';
-import { AnalyticsScreen } from './features/dashboard/AnalyticsScreen';
 import { TransactionsScreen } from './features/transactions/TransactionsScreen';
 import { AddTransactionScreen } from './features/transactions/AddTransactionScreen';
 import { TransactionDetailScreen } from './features/transactions/TransactionDetailScreen';
@@ -26,17 +25,18 @@ import { NotificationsScreen } from './features/settings/NotificationsScreen';
 import { HelpScreen } from './features/settings/HelpScreen';
 import { AboutScreen } from './features/settings/AboutScreen';
 import { CloudSyncScreen } from './features/settings/CloudSyncScreen';
-import { ExportDataScreen } from './features/settings/ExportDataScreen';
-import { RestoreDataScreen } from './features/settings/RestoreDataScreen';
 import { PaymentMethodsScreen } from './features/settings/PaymentMethodsScreen';
 import { BudgetTypesScreen } from './features/settings/BudgetTypesScreen';
 import { OnboardingScreen } from './features/settings/OnboardingScreen';
-import { NotesScreen } from './features/notes/NotesScreen';
 import { PinUnlockScreen, PrivacySecurityScreen } from './features/settings/PrivacySecurityScreen';
 import { useCloudSync } from './services/CloudSyncContext';
 import { securityRepository } from './services/securityRepository';
 import { supabaseConfiguration } from './services/supabaseClient';
 
+const AnalyticsScreen = lazy(() => import('./features/dashboard/AnalyticsScreen').then((m) => ({ default: m.AnalyticsScreen })));
+const NotesScreen = lazy(() => import('./features/notes/NotesScreen').then((m) => ({ default: m.NotesScreen })));
+const ExportDataScreen = lazy(() => import('./features/settings/ExportDataScreen').then((m) => ({ default: m.ExportDataScreen })));
+const RestoreDataScreen = lazy(() => import('./features/settings/RestoreDataScreen').then((m) => ({ default: m.RestoreDataScreen })));
 const CloudAccountPanel = lazy(() => import('./components/CloudAccountPanel'));
 const CloudSyncProvider = lazy(() => import('./services/CloudSyncProvider'));
 
@@ -49,9 +49,13 @@ function App() {
       );
       if (hasAuth) return true;
     }
-    return Boolean(supabaseConfiguration?.isConfigured);
+    return Boolean(supabaseConfiguration?.configured);
   });
-  const content = <AppContent app={app} activateCloudRuntime={() => setCloudRuntimeActive(true)} />;
+  const content = (
+    <MotionConfig reducedMotion="user">
+      <AppContent app={app} activateCloudRuntime={() => setCloudRuntimeActive(true)} />
+    </MotionConfig>
+  );
   const shouldLoadCloudRuntime = cloudRuntimeActive ||
     (!app.isLoading && app.preferences && !app.preferences.onboardingCompleted);
 
@@ -170,8 +174,7 @@ function AppContent({ app, activateCloudRuntime }) {
 
     if (isDoubleClick) {
       if (name === 'home') {
-        window.location.reload();
-        return;
+        void loadData();
       }
       window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
       const shell = document.querySelector('.app-shell');
@@ -284,7 +287,11 @@ function AppContent({ app, activateCloudRuntime }) {
         />
       );
     }
-    return <NotesScreen onBack={() => { setNotesUnlocked(false); setTab('analytics'); }} />;
+    return (
+      <Suspense fallback={<main className="account-shell" role="status">Loading notes…</main>}>
+        <NotesScreen onBack={() => { setNotesUnlocked(false); setTab('analytics'); }} />
+      </Suspense>
+    );
   }
 
   if (tab === 'privacy-security') {
@@ -507,30 +514,36 @@ function AppContent({ app, activateCloudRuntime }) {
 
   if (tab === 'export-data') {
     return (
-      <ExportDataScreen
-        status={status}
-        onExportPdf={app.handleExportPdf}
-        onBack={() => setTab('more')}
-      />
+      <Suspense fallback={<main className="account-shell" role="status">Loading export tools…</main>}>
+        <ExportDataScreen
+          status={status}
+          onExportPdf={app.handleExportPdf}
+          onExportJson={app.handleExport}
+          onExportCsv={app.handleExportCsv}
+          onBack={() => setTab('more')}
+        />
+      </Suspense>
     );
   }
 
   if (tab === 'restore-data') {
     return (
-      <RestoreDataScreen
-        fileInputRef={app.fileInputRef}
-        status={status}
-        setStatus={setStatus}
-        restoreCandidate={app.restoreCandidate}
-        setRestoreCandidate={app.setRestoreCandidate}
-        migrationReport={app.migrationReport}
-        showRestoreConfirm={app.showRestoreConfirm}
-        setShowRestoreConfirm={app.setShowRestoreConfirm}
-        isPreparingRestore={app.isPreparingRestore}
-        onFileChange={app.handleRestoreFileChange}
-        onConfirmRestore={app.handleConfirmRestore}
-        onBack={() => setTab('more')}
-      />
+      <Suspense fallback={<main className="account-shell" role="status">Loading restore tools…</main>}>
+        <RestoreDataScreen
+          fileInputRef={app.fileInputRef}
+          status={status}
+          setStatus={setStatus}
+          restoreCandidate={app.restoreCandidate}
+          setRestoreCandidate={app.setRestoreCandidate}
+          migrationReport={app.migrationReport}
+          showRestoreConfirm={app.showRestoreConfirm}
+          setShowRestoreConfirm={app.setShowRestoreConfirm}
+          isPreparingRestore={app.isPreparingRestore}
+          onFileChange={app.handleRestoreFileChange}
+          onConfirmRestore={app.handleConfirmRestore}
+          onBack={() => setTab('more')}
+        />
+      </Suspense>
     );
   }
 
@@ -583,116 +596,141 @@ function AppContent({ app, activateCloudRuntime }) {
       </header>
 
       <main className="content">
-        {tab === 'home' && (
-          <HomeScreen
-            preferences={preferences}
-            budgets={app.budgets}
-            budgetHistory={app.budgetHistory}
-            totalBudgetPaisa={app.totalBudgetPaisa}
-            transactions={app.transactions}
-            weeklySpending={app.weeklySpending}
-            transactionHistory={app.transactionHistory}
-            categoryMap={app.categoryMap}
-            paymentMap={app.paymentMap}
-            onOpenAddExpense={app.openAddExpense}
-            onOpenBudget={() => setTab('budget')}
-            onOpenTransactions={() => setTab('transactions')}
-            onOpenTransaction={app.openTransactionDetail}
-          />
-        )}
-        {tab === 'transactions' && (
-          <TransactionsScreen
-            transactionHistory={app.transactionHistory}
-            categoryMap={app.categoryMap}
-            paymentMap={app.paymentMap}
-            dateFormat={preferences?.dateFormat}
-            onOpenAddExpense={app.openAddExpense}
-            onOpenBudget={app.openAddBudget}
-            onOpenTransaction={app.openTransactionDetail}
-          />
-        )}
-        {tab === 'analytics' && (
-          <AnalyticsScreen
-            transactions={app.transactions}
-            totalBudgetPaisa={app.totalBudgetPaisa}
-            monthlyExpense={app.monthlyExpense}
-            monthlyExpenseTrend={app.monthlyExpenseTrend}
-            monthlyBudgetTrend={app.monthlyBudgetTrend}
-            categoryTotals={app.categoryTotals}
-            paymentMethodTotals={app.paymentMethodTotals}
-            categoryMap={app.categoryMap}
-            paymentMap={app.paymentMap}
-            dateFormat={preferences?.dateFormat}
-            onOpenTransaction={app.openTransactionDetail}
-            budgetAnalysisRef={app.budgetAnalysisRef}
-          />
-        )}
-        {tab === 'budget' && (
-          <BudgetScreen
-            budgetHistory={app.budgetHistory}
-            categoryMap={app.categoryMap}
-            paymentMap={app.paymentMap}
-            dateFormat={preferences?.dateFormat}
-            onOpenAddBudget={app.openAddBudget}
-            onOpenTransaction={app.openTransactionDetail}
-          />
-        )}
-        {tab === 'more' && (
-          <MoreScreen
-            preferences={preferences}
-            status={status}
-            onOpenCloudAccount={() => {
-              activateCloudRuntime();
-              setTab('cloud-account');
-            }}
-            onOpenAccount={() => app.openAccount()}
-            onOpenPaymentMethods={() => app.openPaymentMethods()}
-            onOpenBudgetTypes={() => app.openBudgetTypes()}
-            onOpenExport={() => {
-              setStatus({ type: 'idle', message: '' });
-              setTab('export-data');
-            }}
-            onOpenRestore={() => {
-              app.setRestoreCandidate(null);
-              setStatus({ type: 'idle', message: '' });
-              setTab('restore-data');
-            }}
-            onOpenCloudSync={() => {
-              activateCloudRuntime();
-              setTab('cloud-sync');
-            }}
-            onOpenCurrency={() => setTab('currency')}
-            onOpenAppearance={() => setTab('appearance')}
-            onOpenDateFormat={() => setTab('date-format')}
-            onOpenNotifications={() => setTab('notifications')}
-            onOpenPrivacySecurity={() => setTab('privacy-security')}
-            onOpenPreferences={() => setTab('date-format')}
-            onOpenHelp={() => setTab('help')}
-            onOpenAbout={() => {
-              setTab('about');
-            }}
-          />
-        )}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={tab}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.14, ease: 'easeOut' }}
+          >
+            {tab === 'home' && (
+              <HomeScreen
+                preferences={preferences}
+                budgets={app.budgets}
+                budgetHistory={app.budgetHistory}
+                totalBudgetPaisa={app.totalBudgetPaisa}
+                transactions={app.transactions}
+                weeklySpending={app.weeklySpending}
+                transactionHistory={app.transactionHistory}
+                categoryMap={app.categoryMap}
+                paymentMap={app.paymentMap}
+                onOpenAddExpense={app.openAddExpense}
+                onOpenBudget={() => setTab('budget')}
+                onOpenTransactions={() => setTab('transactions')}
+                onOpenTransaction={app.openTransactionDetail}
+              />
+            )}
+            {tab === 'transactions' && (
+              <TransactionsScreen
+                transactionHistory={app.transactionHistory}
+                categoryMap={app.categoryMap}
+                paymentMap={app.paymentMap}
+                dateFormat={preferences?.dateFormat}
+                onOpenAddExpense={app.openAddExpense}
+                onOpenBudget={app.openAddBudget}
+                onOpenTransaction={app.openTransactionDetail}
+              />
+            )}
+            {tab === 'analytics' && (
+              <Suspense fallback={<div className="loading-card" role="status">Loading analytics…</div>}>
+                <AnalyticsScreen
+                  transactions={app.transactions}
+                  totalBudgetPaisa={app.totalBudgetPaisa}
+                  monthlyBudget={app.displayedBudget}
+                  monthlyExpense={app.monthlyExpense}
+                  monthlyExpenseTrend={app.monthlyExpenseTrend}
+                  monthlyBudgetTrend={app.monthlyBudgetTrend}
+                  categoryTotals={app.categoryTotals}
+                  paymentMethodTotals={app.paymentMethodTotals}
+                  categoryMap={app.categoryMap}
+                  paymentMap={app.paymentMap}
+                  dateFormat={preferences?.dateFormat}
+                  currency={preferences?.currency || 'PKR'}
+                  onOpenTransaction={app.openTransactionDetail}
+                  budgetAnalysisRef={app.budgetAnalysisRef}
+                />
+              </Suspense>
+            )}
+            {tab === 'budget' && (
+              <BudgetScreen
+                budgetHistory={app.budgetHistory}
+                categoryMap={app.categoryMap}
+                paymentMap={app.paymentMap}
+                dateFormat={preferences?.dateFormat}
+                onOpenAddBudget={app.openAddBudget}
+                onOpenTransaction={app.openTransactionDetail}
+              />
+            )}
+            {tab === 'more' && (
+              <MoreScreen
+                preferences={preferences}
+                status={status}
+                onOpenCloudAccount={() => {
+                  activateCloudRuntime();
+                  setTab('cloud-account');
+                }}
+                onOpenAccount={() => app.openAccount()}
+                onOpenPaymentMethods={() => app.openPaymentMethods()}
+                onOpenBudgetTypes={() => app.openBudgetTypes()}
+                onOpenExport={() => {
+                  setStatus({ type: 'idle', message: '' });
+                  setTab('export-data');
+                }}
+                onOpenRestore={() => {
+                  app.setRestoreCandidate(null);
+                  setStatus({ type: 'idle', message: '' });
+                  setTab('restore-data');
+                }}
+                onOpenCloudSync={() => {
+                  activateCloudRuntime();
+                  setTab('cloud-sync');
+                }}
+                onOpenCurrency={() => setTab('currency')}
+                onOpenAppearance={() => setTab('appearance')}
+                onOpenDateFormat={() => setTab('date-format')}
+                onOpenNotifications={() => setTab('notifications')}
+                onOpenPrivacySecurity={() => setTab('privacy-security')}
+                onOpenPreferences={() => setTab('date-format')}
+                onOpenHelp={() => setTab('help')}
+                onOpenAbout={() => {
+                  setTab('about');
+                }}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
       </main>
 
       <nav className="bottom-nav" aria-label="Main navigation">
-        {navItems.map((name) => (
-          <button
-            key={name}
-            type="button"
-            className={tab === name ? 'nav-item active' : 'nav-item'}
-            onClick={() => handleNavClick(name)}
-            aria-current={tab === name ? 'page' : undefined}
-          >
-            <span className="nav-icon" aria-hidden="true">
-              {name === 'home' && <House size={20} strokeWidth={1.9} />}
-              {name === 'transactions' && <ArrowLeftRight size={20} strokeWidth={1.9} />}
-              {name === 'analytics' && <ChartNoAxesCombined size={20} strokeWidth={1.9} />}
-              {name === 'budget' && <WalletCards size={20} strokeWidth={1.9} />}
-            </span>
-            <span>{name === 'home' ? 'Home' : name === 'transactions' ? 'Transactions' : name === 'analytics' ? 'Analytics' : 'Budget'}</span>
-          </button>
-        ))}
+        {navItems.map((name) => {
+          const isActive = tab === name;
+          return (
+            <button
+              key={name}
+              type="button"
+              className={isActive ? 'nav-item active' : 'nav-item'}
+              onClick={() => handleNavClick(name)}
+              aria-current={isActive ? 'page' : undefined}
+            >
+              {isActive ? (
+                <motion.span
+                  layoutId="bottom-nav-indicator"
+                  className="nav-active-pill"
+                  transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                  aria-hidden="true"
+                />
+              ) : null}
+              <span className="nav-icon" aria-hidden="true">
+                {name === 'home' && <House size={20} strokeWidth={1.9} />}
+                {name === 'transactions' && <ArrowLeftRight size={20} strokeWidth={1.9} />}
+                {name === 'analytics' && <ChartNoAxesCombined size={20} strokeWidth={1.9} />}
+                {name === 'budget' && <WalletCards size={20} strokeWidth={1.9} />}
+              </span>
+              <span>{name === 'home' ? 'Home' : name === 'transactions' ? 'Transactions' : name === 'analytics' ? 'Analytics' : 'Budget'}</span>
+            </button>
+          );
+        })}
       </nav>
     </div>
   );

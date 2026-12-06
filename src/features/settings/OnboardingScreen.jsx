@@ -96,7 +96,7 @@ export function OnboardingScreen({
             Continue
           </button>
           <StatusMessage type={status.type} message={status.message} />
-          <p className="currency-label">(PKR) · Light mode</p>
+          <p className="currency-label">Default: PKR · Customize currency &amp; theme anytime in More</p>
         </section>
       </section>
     </main>

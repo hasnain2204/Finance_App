@@ -167,4 +167,30 @@ describe('NotesScreen', () => {
     })));
     toDataURL.mockRestore();
   });
+
+  it('allows opening and restoring a note from Trash', async () => {
+    const trashed = {
+      id: 'note-trashed',
+      title: 'Deleted Note',
+      body: 'Recoverable body',
+      pinned: false,
+      archived: false,
+      createdAt: '2026-11-21T00:00:00.000Z',
+      updatedAt: '2026-11-21T00:00:00.000Z',
+      deletedAt: '2026-11-22T00:00:00.000Z'
+    };
+    const repository = {
+      ...createRepository([]),
+      listTrash: vi.fn(() => [trashed]),
+      restore: vi.fn(() => ({ ...trashed, deletedAt: null }))
+    };
+    render(<NotesScreen onBack={vi.fn()} repository={repository} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Trash' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View Deleted Note' }));
+    expect(await screen.findByDisplayValue('Deleted Note')).toBeTruthy();
+    expect(screen.getByText('Recoverable body')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Restore note' }));
+    expect(repository.restore).toHaveBeenCalledWith('note-trashed');
+  });
 });

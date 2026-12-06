@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -3248,6 +3248,7 @@ html.dark .notes-topbar-button:hover {
 }
 
 .nav-item {
+  position: relative;
   display: grid;
   min-width: 0;
   min-height: 56px;
@@ -3262,6 +3263,22 @@ html.dark .notes-topbar-button:hover {
   font-weight: 500;
   cursor: pointer;
   transition: none !important;
+}
+
+.nav-active-pill {
+  position: absolute;
+  top: 4px;
+  width: 58px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--color-primary-container);
+  z-index: 0;
+}
+
+.nav-item .nav-icon,
+.nav-item > span:last-child {
+  position: relative;
+  z-index: 1;
 }
 
 .nav-item:hover,
@@ -5426,6 +5443,7 @@ button.more-row:hover {
 }
 
 .drilldown-tx-row {
+  width: 100%;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -5433,6 +5451,7 @@ button.more-row:hover {
   border-radius: var(--radius-small);
   background: var(--color-surface);
   border: 1px solid var(--color-outline);
+  text-align: left;
   cursor: pointer;
   transition: background-color var(--motion-fast) ease;
 }
@@ -5860,4 +5879,150 @@ html.dark,
     background: #249d7c;
     color: #ffffff;
   }
+}
+
+/* Tabular numbers for crisp currency alignment */
+.home-balance strong,
+.home-summary-metric strong,
+.compact-stat-value,
+.transaction-meta strong,
+.velocity-value,
+.budget-summary-item strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Home Hero Budget Progress Bar */
+.home-budget-progress-wrap {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-medium);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.home-budget-progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.78rem;
+  opacity: 0.94;
+}
+
+.home-budget-progress-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.home-budget-progress-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  border-radius: 999px;
+  background: #a7f3d0;
+}
+
+.home-budget-progress-track.is-over .home-budget-progress-fill {
+  background: #fca5a5;
+}
+
+/* Transactions Search & Filter Bar */
+.transactions-filter-bar {
+  display: grid;
+  gap: 10px;
+}
+
+.transactions-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.transactions-search-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.transactions-search-box input {
+  min-height: 44px;
+  padding: 0 38px 0 38px;
+  border-radius: var(--radius-medium);
+  font-size: 0.92rem;
+}
+
+.transactions-search-clear {
+  position: absolute;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface-high);
+  color: var(--color-text-muted);
+}
+
+.transactions-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.transactions-type-pills {
+  display: flex;
+  gap: 6px;
+}
+
+.transactions-category-select {
+  width: auto;
+  min-width: 140px;
+  min-height: 36px;
+  padding: 0 34px 0 12px;
+  font-size: 0.84rem;
+  border-radius: 999px;
+}
+
+.transactions-empty-filtered {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+/* Export Data Secondary Actions */
+.export-secondary-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.export-data-card .export-data-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.export-secondary-actions .export-data-button {
+  margin-top: 0;
+}
+
+/* Notes Trash Read-Only Body */
+.notes-trash-preview-body {
+  padding: 14px;
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-low);
+  border: 1px solid var(--color-outline);
+  white-space: pre-wrap;
+  line-height: 1.55;
+  color: var(--color-text);
 }

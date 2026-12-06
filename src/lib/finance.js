@@ -438,8 +438,9 @@ function validatePreferences(preferences, validateSyncId = () => {}) {
     ids.add(preference.id);
     validateSyncId(preference, 'preferences');
     if (
-      (preference.currency !== undefined && preference.currency !== 'PKR') ||
-      (preference.lightMode !== undefined && typeof preference.lightMode !== 'boolean') ||
+      (preference.currency !== undefined && preference.currency !== null && !currencyMap[String(preference.currency).toUpperCase()]) ||
+      (preference.lightMode !== undefined && preference.lightMode !== null && typeof preference.lightMode !== 'boolean') ||
+      (preference.theme !== undefined && !['light', 'dark', 'system'].includes(preference.theme)) ||
       (preference.name !== undefined && typeof preference.name !== 'string') ||
       (preference.onboardingCompleted !== undefined && typeof preference.onboardingCompleted !== 'boolean') ||
       (preference.dateFormat !== undefined && !dateFormatOptions.includes(preference.dateFormat)) ||

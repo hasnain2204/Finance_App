@@ -12,15 +12,15 @@ export function AboutScreen({ preferences, onBack }) {
       <section className="about-content">
         <article className="about-intro-card">
           <AppLogo size={52} className="about-brand-icon" />
-          <h2>PWS V2</h2>
+          <h2>PWS — Personal Wallet &amp; Spending</h2>
           <p className="about-tagline">Manage your money simply.</p>
-          <p className="about-description">A simple, powerful personal finance tool for smart budget tracking.</p>
+          <p className="about-description">A simple, offline-first personal finance &amp; budget companion with encrypted cloud sync.</p>
         </article>
 
         <section className="more-group about-details" aria-label="App information">
           <div className="more-row">
             <span>Version</span>
-            <span className="more-row-value">V2</span>
+            <span className="more-row-value">2.0.0</span>
           </div>
           <div className="more-row">
             <span>Active Currency</span>

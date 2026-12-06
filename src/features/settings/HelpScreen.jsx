@@ -20,11 +20,11 @@ export function HelpScreen({ onBack }) {
         </article>
         <article className="help-faq-item">
           <h2>4. How do I back up or restore my data?</h2>
-          <p>Go to More → Data &amp; Backup → Export Data to download a secure backup file or audit PDF. Use Restore Data to import and recover records anytime.</p>
+          <p>Go to More → Export Data to download a PDF financial statement, JSON backup, or CSV ledger. Use More → Restore Data to import and recover a JSON backup anytime.</p>
         </article>
         <article className="help-faq-item">
           <h2>5. How can I change my currency or date format?</h2>
-          <p>Open More → Preferences → Currency to select your preferred global or Asian currency, and Date Format to customize date styling across the entire app.</p>
+          <p>Open More → Currency to select your preferred global or Asian currency, and More → Date Format to customize date styling across the entire app.</p>
         </article>
       </section>
     </main>

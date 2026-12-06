@@ -18,6 +18,10 @@ import {
   toPaisa,
   validateTransaction
 } from '../lib/finance';
+import {
+  checkAndNotifyBudgetThreshold,
+  requestNotificationPermission
+} from '../services/notifications';
 
 export const navItems = ['home', 'transactions', 'analytics', 'budget'];
 export const budgetCategories = ['Salary', 'Freelance', 'Other'];
@@ -348,14 +352,18 @@ export function useFinanceApp(repository = financeRepository) {
   };
 
   const handleSaveNotifications = async (enabled) => {
+    const nextEnabled = Boolean(enabled);
+    if (nextEnabled) {
+      await requestNotificationPermission();
+    }
     const nextPreferences = {
       ...(preferences || { id: 'app', lightMode: true, currency: 'PKR' }),
-      notificationsEnabled: Boolean(enabled)
+      notificationsEnabled: nextEnabled
     };
     try {
       await repository.savePreferences(nextPreferences);
       setPreferences(nextPreferences);
-      setPreferenceNotificationsDraft(Boolean(enabled));
+      setPreferenceNotificationsDraft(nextEnabled);
       return { success: true };
     } catch (error) {
       return { success: false, error: 'Could not save notification settings.' };
@@ -490,20 +498,37 @@ export function useFinanceApp(repository = financeRepository) {
       paymentMethodId: form.paymentMethodId || defaultPaymentMethodId,
       date: form.date,
       notes: form.notes.trim(),
-      createdAt: new Date().toISOString()
+      createdAt: editingTransactionId
+        ? (selectedTransaction?.createdAt || new Date().toISOString())
+        : new Date().toISOString()
     };
 
-    await repository.saveTransaction(editingTransactionId, nextPayload);
-    setForm({
-      ...initialForm,
-      categoryId: categories.find((category) => category.name === 'Other')?.id || categories[0]?.id || defaultCategories[0].id,
-      paymentMethodId: paymentMethods.find((method) => method.name === 'Cash')?.id || paymentMethods[0]?.id || defaultPaymentMethods[0].id
-    });
-    setStatus({ type: 'idle', message: '' });
-    setEditingTransactionId(null);
-    setSelectedTransaction(null);
-    loadData();
-    setTab('transactions');
+    try {
+      await repository.saveTransaction(editingTransactionId, nextPayload);
+      const currentMonth = getLocalDateString().slice(0, 7);
+      const updatedMonthlyExpense = nextPayload.date.startsWith(currentMonth)
+        ? monthlyExpense + fromPaisa(nextPayload.amount)
+        : monthlyExpense;
+      checkAndNotifyBudgetThreshold({
+        enabled: Boolean(preferences?.notificationsEnabled),
+        monthlyExpense: updatedMonthlyExpense,
+        monthlyBudget: dashboardFinance.displayedBudget,
+        month: currentMonth,
+        currency: preferences?.currency || 'PKR'
+      });
+      setForm({
+        ...initialForm,
+        categoryId: categories.find((category) => category.name === 'Other')?.id || categories[0]?.id || defaultCategories[0].id,
+        paymentMethodId: paymentMethods.find((method) => method.name === 'Cash')?.id || paymentMethods[0]?.id || defaultPaymentMethods[0].id
+      });
+      setStatus({ type: 'idle', message: '' });
+      setEditingTransactionId(null);
+      setSelectedTransaction(null);
+      await loadData();
+      setTab('transactions');
+    } catch (error) {
+      setStatus({ type: 'error', message: 'Could not save transaction. Please try again.' });
+    }
   };
 
   const handleDelete = async () => {
@@ -528,7 +553,8 @@ export function useFinanceApp(repository = financeRepository) {
       return;
     }
 
-    const category = { id: `cat-${Date.now()}`, name: trimmed, type: 'expense' };
+    const uniqueSuffix = globalThis.crypto?.randomUUID?.().slice(0, 8) || Math.random().toString(36).slice(2, 8);
+    const category = { id: `cat-${Date.now()}-${uniqueSuffix}`, name: trimmed, type: 'expense' };
     try {
       await repository.createCategory(category);
       const nextCategories = [...categories, category];
@@ -560,8 +586,9 @@ export function useFinanceApp(repository = financeRepository) {
       return;
     }
 
+    const uniqueSuffix = globalThis.crypto?.randomUUID?.().slice(0, 8) || Math.random().toString(36).slice(2, 8);
     const method = {
-      id: `pm-${Date.now()}`,
+      id: `pm-${Date.now()}-${uniqueSuffix}`,
       name: trimmed
     };
     try {
@@ -886,8 +913,9 @@ export function useFinanceApp(repository = financeRepository) {
       return;
     }
 
+    const uniqueSuffix = globalThis.crypto?.randomUUID?.().slice(0, 8) || Math.random().toString(36).slice(2, 8);
     const newType = {
-      id: `bt-${Date.now()}`,
+      id: `bt-${Date.now()}-${uniqueSuffix}`,
       name: trimmed
     };
     const nextList = [...budgetTypes, newType];
@@ -1077,25 +1105,53 @@ export function useFinanceApp(repository = financeRepository) {
     }
   };
 
-  // JSON Backup Export (Currently disabled / inactive in UI in favor of PDF Statement)
-  // Preserved for backend migration or future data recovery if needed.
   const handleExport = async () => {
-    // Disabled in UI
-    /*
     try {
       const payload = await repository.exportBackupPayload();
       const blob = new Blob([payload], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = 'pws-v1-backup.json';
+      anchor.download = `pws-backup-${getLocalDateString()}.json`;
       anchor.click();
       URL.revokeObjectURL(url);
-      setStatus({ type: 'success', message: 'Backup exported' });
+      setStatus({ type: 'success', message: 'JSON backup exported successfully.' });
     } catch (error) {
       setStatus({ type: 'error', message: 'Could not export your backup. Please try again.' });
     }
-    */
+  };
+
+  const handleExportCsv = () => {
+    try {
+      const escapeCsv = (value) => {
+        const text = String(value ?? '');
+        return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+      };
+      const headers = ['Date', 'Title', 'Category', 'Payment Method', 'Amount', 'Currency', 'Notes'];
+      const activeCurrency = (preferences?.currency || 'PKR').toUpperCase();
+      const rows = [...transactions]
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+        .map((tx) => [
+          tx.date || '',
+          tx.title || 'Expense',
+          categoryMap[tx.categoryId]?.name || 'Other',
+          paymentMap[tx.paymentMethodId]?.name || 'Cash',
+          Number(tx.amount || 0).toFixed(2),
+          activeCurrency,
+          tx.notes || ''
+        ].map(escapeCsv).join(','));
+      const csvContent = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `pws-transactions-${getLocalDateString()}.csv`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setStatus({ type: 'success', message: 'CSV ledger exported successfully.' });
+    } catch (error) {
+      setStatus({ type: 'error', message: 'Could not export your CSV ledger. Please try again.' });
+    }
   };
 
   const handleExportPdf = async () => {
@@ -1292,6 +1348,7 @@ export function useFinanceApp(repository = financeRepository) {
     setPreferenceSaveStatus,
     handleSavePreferences,
     handleExport,
+    handleExportCsv,
     handleExportPdf,
     fileInputRef,
     restoreCandidate,

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, WalletCards } from 'lucide-react';
+import { Plus, Search, WalletCards, X } from 'lucide-react';
 import { EmptyState } from '../../components/ui';
 import { HistoryItem } from './HistoryItem';
 import { getLocalDateString } from '../../lib/finance';
@@ -65,6 +65,9 @@ export function TransactionsScreen({
   onOpenTransaction
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
 
   useEffect(() => {
     // After 2s, expand horizontally from left to right
@@ -83,10 +86,50 @@ export function TransactionsScreen({
     };
   }, []);
 
+  const availableCategories = useMemo(() => {
+    const ids = new Set();
+    for (const entry of transactionHistory) {
+      if (entry.historyType === 'expense' && entry.categoryId) {
+        ids.add(entry.categoryId);
+      }
+    }
+    return [...ids]
+      .map((id) => ({ id, name: categoryMap[id]?.name || 'Other' }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [transactionHistory, categoryMap]);
+
+  const filteredHistory = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return transactionHistory.filter((entry) => {
+      if (typeFilter === 'expense' && entry.historyType !== 'expense') return false;
+      if (typeFilter === 'budget' && entry.historyType !== 'budget') return false;
+      if (categoryFilter !== 'all' && (entry.historyType !== 'expense' || entry.categoryId !== categoryFilter)) {
+        return false;
+      }
+      if (!query) return true;
+      const categoryName = categoryMap[entry.categoryId]?.name || '';
+      const paymentName = paymentMap[entry.paymentMethodId]?.name || '';
+      const searchable = [
+        entry.title,
+        entry.description,
+        entry.budgetCategory,
+        entry.notes,
+        categoryName,
+        paymentName
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return searchable.includes(query);
+    });
+  }, [transactionHistory, typeFilter, categoryFilter, searchQuery, categoryMap, paymentMap]);
+
   const dateGroups = useMemo(
-    () => groupTransactionsByDateBuckets(transactionHistory),
-    [transactionHistory]
+    () => groupTransactionsByDateBuckets(filteredHistory),
+    [filteredHistory]
   );
+
+  const hasActiveFilters = Boolean(searchQuery.trim()) || typeFilter !== 'all' || categoryFilter !== 'all';
 
   return (
     <div className="stacked-blocks transactions-view-shell">
@@ -94,9 +137,89 @@ export function TransactionsScreen({
         <h2 className="screen-page-title">Transaction history</h2>
       </div>
 
+      {transactionHistory.length > 0 ? (
+        <section className="transactions-filter-bar" aria-label="Search and filter transactions">
+          <div className="transactions-search-box">
+            <Search size={16} className="transactions-search-icon" aria-hidden="true" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search title, category, method…"
+              aria-label="Search transactions"
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                className="transactions-search-clear"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+              >
+                <X size={14} />
+              </button>
+            ) : null}
+          </div>
+
+          <div className="transactions-filter-row">
+            <div className="transactions-type-pills" role="group" aria-label="Filter by entry type">
+              {[
+                { key: 'all', label: 'All' },
+                { key: 'expense', label: 'Expenses' },
+                { key: 'budget', label: 'Budgets' }
+              ].map((pill) => (
+                <button
+                  key={pill.key}
+                  type="button"
+                  className={`range-pill ${typeFilter === pill.key ? 'active' : ''}`}
+                  onClick={() => {
+                    setTypeFilter(pill.key);
+                    if (pill.key === 'budget') setCategoryFilter('all');
+                  }}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+
+            {availableCategories.length > 0 && typeFilter !== 'budget' ? (
+              <select
+                className="transactions-category-select"
+                value={categoryFilter}
+                onChange={(event) => setCategoryFilter(event.target.value)}
+                aria-label="Filter by category"
+              >
+                <option value="all">All categories</option>
+                {availableCategories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>{cat.name}</option>
+                ))}
+              </select>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
       {dateGroups.length === 0 ? (
         <div className="transaction-empty-card">
-          <EmptyState>No transactions yet.</EmptyState>
+          <EmptyState>
+            {hasActiveFilters ? (
+              <div className="transactions-empty-filtered">
+                <span>No transactions match your filters.</span>
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setTypeFilter('all');
+                    setCategoryFilter('all');
+                  }}
+                >
+                  Clear filters
+                </button>
+              </div>
+            ) : (
+              'No transactions yet.'
+            )}
+          </EmptyState>
         </div>
       ) : (
         <div className="transaction-groups">

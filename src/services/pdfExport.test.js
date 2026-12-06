@@ -1,9 +1,13 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { exportFinancialReportPdf } from './pdfExport';
+
+const { textMock, saveMock } = vi.hoisted(() => ({
+  textMock: vi.fn(),
+  saveMock: vi.fn()
+}));
 
 // Mock jsPDF save and constructor
 vi.mock('jspdf', () => {
-  const saveMock = vi.fn();
   const mockDoc = {
     internal: {
       pageSize: {
@@ -25,7 +29,7 @@ vi.mock('jspdf', () => {
     rect: vi.fn(),
     roundedRect: vi.fn(),
     line: vi.fn(),
-    text: vi.fn(),
+    text: textMock,
     save: saveMock
   };
 
@@ -47,6 +51,11 @@ vi.mock('jspdf-autotable', () => {
 });
 
 describe('exportFinancialReportPdf', () => {
+  beforeEach(() => {
+    textMock.mockClear();
+    saveMock.mockClear();
+  });
+
   it('generates and saves a financial report PDF without errors', () => {
     const transactions = [
       { id: 1, title: 'Groceries', amount: 3500, categoryId: 'cat-1', paymentMethodId: 'pm-1', date: '2026-11-10' }
@@ -66,5 +75,20 @@ describe('exportFinancialReportPdf', () => {
     });
 
     expect(result).toBe(true);
+  });
+
+  it('formats PDF currency using the active user currency instead of hardcoding PKR', () => {
+    exportFinancialReportPdf({
+      transactions: [{ id: 1, type: 'expense', title: 'Laptop', amount: 1200, categoryId: 'cat-1', paymentMethodId: 'pm-1', date: '2026-11-10' }],
+      budgets: [{ id: 'budget-all-overall', categoryId: 'overall', amount: 500000 }],
+      totalBudgetPaisa: 500000,
+      categoryMap: { 'cat-1': { id: 'cat-1', name: 'Tech' } },
+      paymentMap: { 'pm-1': { id: 'pm-1', name: 'Card' } },
+      preferences: { name: 'Hasnain', currency: 'USD', dateFormat: 'DD MMM YYYY' }
+    });
+
+    const renderedStrings = textMock.mock.calls.map(([value]) => String(value));
+    expect(renderedStrings.some((value) => value.includes('USD 1,200'))).toBe(true);
+    expect(renderedStrings.some((value) => value.includes('PKR '))).toBe(false);
   });
 });

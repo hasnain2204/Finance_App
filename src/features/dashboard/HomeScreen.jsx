@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Zap } from 'lucide-react';
+import { motion } from 'motion/react';
 import {
   calculateFinanceDashboard,
   calculateSpendingVelocity,
@@ -68,6 +69,11 @@ export function HomeScreen({
     });
   }, [transactions, monthlyExpense, displayedBudget]);
 
+  const budgetUsedPercent = displayedBudget && displayedBudget > 0
+    ? Math.min(100, Math.round((monthlyExpense / displayedBudget) * 100))
+    : 0;
+  const isOverBudget = Boolean(displayedBudget && displayedBudget > 0 && monthlyExpense > displayedBudget);
+
   return (
     <div className="home-dashboard">
       <section className="home-heading-meta">
@@ -77,7 +83,10 @@ export function HomeScreen({
 
       <div ref={sentinelRef} className="hero-scroll-sentinel" aria-hidden="true" />
 
-      <section
+      <motion.section
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 360, damping: 28 }}
         className={`hero-panel home-summary-card ${isCompact ? 'is-compact-sticky' : ''}`}
         aria-label="Financial summary overview"
       >
@@ -133,6 +142,23 @@ export function HomeScreen({
             </div>
           </div>
 
+          {displayedBudget !== null && displayedBudget > 0 ? (
+            <div className="home-budget-progress-wrap" aria-label="Monthly budget progress">
+              <div className="home-budget-progress-header">
+                <span>Monthly budget usage</span>
+                <strong className={isOverBudget ? 'expense' : ''}>{budgetUsedPercent}%</strong>
+              </div>
+              <div className={`home-budget-progress-track ${isOverBudget ? 'is-over' : ''}`}>
+                <motion.span
+                  className="home-budget-progress-fill"
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: budgetUsedPercent / 100 }}
+                  transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+                />
+              </div>
+            </div>
+          ) : null}
+
           <div className="home-velocity-card" aria-label="Spending pace and projection">
             <div className="home-velocity-row">
               <span className="home-velocity-label">
@@ -151,11 +177,17 @@ export function HomeScreen({
             ) : null}
           </div>
 
-          <button type="button" className="primary-action full hero-add-button" onClick={onOpenAddExpense}>
+          <motion.button
+            type="button"
+            className="primary-action full hero-add-button"
+            onClick={onOpenAddExpense}
+            whileTap={{ scale: 0.98 }}
+            transition={{ type: 'spring', stiffness: 450, damping: 25 }}
+          >
             <Plus size={16} /> Add Transaction
-          </button>
+          </motion.button>
         </div>
-      </section>
+      </motion.section>
 
       <Panel className="home-chart-card">
         <PanelHeader>

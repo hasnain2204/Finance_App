@@ -1,5 +1,5 @@
 {
-  "name": "finance-app",
+  "name": "pws-finance",
   "compatibility_date": "2026-10-23",
   "assets": {
     "directory": "./dist",

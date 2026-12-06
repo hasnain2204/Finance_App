@@ -6,13 +6,14 @@ import { calculateExpenseTotal, formatDate, fromPaisa } from '../lib/finance';
  * Format currency safely for standard PDF typography
  * Using "PKR" or "Rs." to avoid glyph rendering issues in standard PDF fonts
  */
-function formatPdfCurrency(amount) {
+function formatPdfCurrency(amount, currencyCode = 'PKR') {
+  const code = (currencyCode || 'PKR').toUpperCase();
   const numeric = Number(amount || 0);
-  const formatted = numeric.toLocaleString('en-PK', {
+  const formatted = numeric.toLocaleString('en-US', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2
   });
-  return `PKR ${formatted}`;
+  return `${code} ${formatted}`;
 }
 
 /**
@@ -44,6 +45,7 @@ export function exportFinancialReportPdf({
 
   const userName = preferences?.name?.trim() || 'User';
   const dateFormat = preferences?.dateFormat || 'DD MMM YYYY';
+  const activeCurrency = (preferences?.currency || 'PKR').toUpperCase();
   const currentDate = new Date().toLocaleDateString('en-US', {
     day: 'numeric',
     month: 'short',
@@ -94,7 +96,7 @@ export function exportFinancialReportPdf({
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
   doc.setTextColor(220, 38, 38); // Red (#DC2626)
-  doc.text(formatPdfCurrency(totalExpense), margin + 10, cardY + 36);
+  doc.text(formatPdfCurrency(totalExpense, activeCurrency), margin + 10, cardY + 36);
 
   // Box 2: Total Budget
   const box2X = margin + cardWidth + 8;
@@ -107,7 +109,7 @@ export function exportFinancialReportPdf({
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
   doc.setTextColor(30, 41, 59);
-  doc.text(overallBudget === null ? 'Not Set' : formatPdfCurrency(overallBudget), box2X + 10, cardY + 36);
+  doc.text(overallBudget === null ? 'Not Set' : formatPdfCurrency(overallBudget, activeCurrency), box2X + 10, cardY + 36);
 
   // Box 3: Available Balance
   const box3X = box2X + cardWidth + 8;
@@ -124,7 +126,7 @@ export function exportFinancialReportPdf({
     doc.text('—', box3X + 10, cardY + 36);
   } else {
     doc.setTextColor(availableBalance < 0 ? 220 : 5, availableBalance < 0 ? 38 : 150, availableBalance < 0 ? 38 : 105);
-    doc.text(formatPdfCurrency(availableBalance), box3X + 10, cardY + 36);
+    doc.text(formatPdfCurrency(availableBalance, activeCurrency), box3X + 10, cardY + 36);
   }
 
   // --- 3. Category Breakdown Table ---
@@ -143,7 +145,7 @@ export function exportFinancialReportPdf({
     .map(([catId, data]) => {
       const name = categoryMap[catId]?.name || 'Other';
       const percent = totalExpense > 0 ? ((data.amount / totalExpense) * 100).toFixed(1) + '%' : '0%';
-      return [name, String(data.count), formatPdfCurrency(data.amount), percent];
+      return [name, String(data.count), formatPdfCurrency(data.amount, activeCurrency), percent];
     })
     .sort((a, b) => {
       const numA = Number(a[2].replace(/[^0-9.-]+/g, '')) || 0;
@@ -162,7 +164,7 @@ export function exportFinancialReportPdf({
     startY: currentY + 6,
     margin: { left: margin, right: margin },
     head: [['Category', 'Transactions', 'Amount', '% of Total']],
-    body: categoryRows.length ? categoryRows : [['No categories', '0', 'PKR 0', '0%']],
+    body: categoryRows.length ? categoryRows : [['No categories', '0', formatPdfCurrency(0, activeCurrency), '0%']],
     theme: 'grid',
     styles: {
       fontSize: 8.5,
@@ -194,7 +196,7 @@ export function exportFinancialReportPdf({
     tx.title || 'Expense',
     categoryMap[tx.categoryId]?.name || 'Other',
     paymentMap[tx.paymentMethodId]?.name || 'Cash',
-    formatPdfCurrency(tx.amount)
+    formatPdfCurrency(tx.amount, activeCurrency)
   ]);
 
   const afterCategoryY = doc.lastAutoTable.finalY + 22;
@@ -208,7 +210,7 @@ export function exportFinancialReportPdf({
     startY: afterCategoryY + 6,
     margin: { left: margin, right: margin, bottom: 40 },
     head: [['Date', 'Description', 'Category', 'Payment Method', 'Amount']],
-    body: transactionRows.length ? transactionRows : [['—', 'No transactions recorded', '—', '—', 'PKR 0']],
+    body: transactionRows.length ? transactionRows : [['—', 'No transactions recorded', '—', '—', formatPdfCurrency(0, activeCurrency)]],
     theme: 'striped',
     styles: {
       fontSize: 8,

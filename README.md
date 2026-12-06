@@ -1,60 +1,26 @@
-# PWS V1
+# PWS Finance — Personal Wallet & Spending
 
-## Project status
-The project is an early functional prototype, not a complete V1 release.
+An offline-first personal finance, budgeting, analytics, and notes application built for **Web / PWA** and **Android (Capacitor)**, backed by **Supabase** cloud sync and **Cloudflare Workers** static hosting.
 
-### Implemented
-- Local-first React/Vite PWA scaffold with Dexie/IndexedDB persistence
-- First-run onboarding and an expense-only dashboard with monthly and weekly spending views
-- Expense history, details, edit, and delete flows
-- One cumulative overall budget with dated additions and expense-adjusted balance
-- Category/payment-method management and JSON backup/restore
+## Key Features
+- **Offline-First Persistence:** Dexie.js (IndexedDB) on Web/PWA and `@capacitor-community/sqlite` on Android native.
+- **Expense & Budget Management:** Monthly & custom-duration budgets, real-time banking-style available balance, daily pace & safe-limit velocity.
+- **Search & Analytics:** Instant transaction search and entry/category filters, financial health score, category drill-down, weekday/weekend split, and spending surge alerts.
+- **Multi-Currency & Themes:** 15 supported currencies (`PKR`, `USD`, `AED`, `SAR`, `EUR`, `GBP`, `INR`, etc.) with Light, Dark, and System Adaptive themes.
+- **Encrypted Cloud Sync (Opt-In):** Supabase Auth + RLS + compare-and-swap idempotent RPC sync (`pws_sync_preview`, `pws_sync_pull`, `pws_sync_apply`).
+- **Exports & Backups:** Branded PDF financial statements, full JSON backup/restore (with migration verification), and CSV ledger export.
+- **Notes & Privacy Lock:** Tiptap rich text notes, SketchPad, trash recovery, 6-digit PBKDF2 PIN lock, and Android biometrics.
 
-### Incomplete or not yet verified
-- Analytics are limited; weekly and category reporting need further validation.
-- Settings and support screens are not implemented beyond onboarding preferences.
-- Automated coverage is limited to finance utility tests; UI, persistence, backup/restore, and offline behavior need tests.
-- PWA build configuration exists, but installation and offline behavior have not been manually verified.
-- The approved Figma section remains inaccessible from this environment, so visual parity is unverified.
+## Quick Setup
+```bash
+npm install
+cp .env.example .env.local
+# Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.local
+npm test
+npm run build
+```
 
-## Stack
-- React
-- JavaScript
-- Vite
-- Dexie.js
-- IndexedDB
-- PWA support
-
-## Product constraints
-- PKR currency
-- Light mode only
-- Local-first storage
-- Search and filter excluded from V1
-- Cloud sync is available after account connection and explicit initial-merge confirmation; live Supabase multi-device behavior still needs verification.
-
-## Structure
-- public/ - PWA static assets and metadata
-- src/ - application source
-- src/app/ - app shell and routing composition
-- src/components/ - shared UI primitives
-- src/features/ - feature-based domains
-- src/services/ - Dexie, persistence, and data access logic
-- src/hooks/ - reusable hooks
-- src/styles/ - light-theme design tokens and global styles
-- src/utils/ - currency, date, and validation utilities
-- src/data/ - local seed/default data and domain models
-
-## Project docs
-- [V1.2 verification](docs/V1.2.md)
-- [docs/ROADMAP.md](docs/ROADMAP.md)
-- [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)
-- [docs/TECH_STACK.md](docs/TECH_STACK.md)
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- [docs/DATA_MODEL.md](docs/DATA_MODEL.md)
-- [docs/FIGMA_SCREEN_MAP.md](docs/FIGMA_SCREEN_MAP.md)
-- [docs/TEST_PLAN.md](docs/TEST_PLAN.md)
-- [docs/DECISIONS.md](docs/DECISIONS.md)
-- [docs/SOURCES.md](docs/SOURCES.md)
-
-## Important note
-The approved Figma section is not currently accessible from this environment. Design review is therefore blocked pending access to the public/shared design or exported screens.
+## Deployment
+- **Cloudflare Workers:** `npx wrangler deploy` (configured via `wrangler.json` serving `./dist`)
+- **Supabase Migrations:** Apply SQL files in `supabase/migrations/` in chronological order.
+- **Android Build:** `npm run build && npx cap sync android`

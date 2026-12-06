@@ -411,4 +411,78 @@ describe('offline-first finance sync queue', () => {
     expect(database.transactions.getRows()).toHaveLength(1);
     expect(database.syncEntityState.getRows()[0].deletedAt).toBe('2026-10-26T00:00:00Z');
   });
+
+  it('auto-resolves a local conflict inside syncNow without recursively triggering extra pull passes', async () => {
+    await bindUser(database);
+    const local = { id: 9, ...localTransaction(), createdAt: '2026-10-27T00:00:00Z' };
+    await database.transactions.put(local);
+    await database.syncConflicts.put({
+      id: 'conflict-1',
+      collection: 'transactions',
+      syncId: local.syncId,
+      ownerUserId: userA,
+      localPayload: local,
+      localOperation: 'upsert',
+      baseRevision: 1,
+      remoteRevision: 2,
+      remotePayload: {
+        user_id: userA,
+        sync_id: local.syncId,
+        revision: 2,
+        title: 'Remote Lunch',
+        amount_paisa: 25000,
+        type: 'expense',
+        category_sync_id: categoryId,
+        payment_method_sync_id: methodId,
+        date: '2026-10-25',
+        notes: '',
+        created_at: '2026-10-25T00:00:00Z',
+        updated_at: '2026-10-26T00:00:00Z',
+        deleted_at: null
+      },
+      status: 'unresolved',
+      createdAt: '2026-10-26T00:00:00Z'
+    });
+    const client = makeClient(async (name, args) => {
+      if (name === 'pws_sync_pull') return { data: { changes: [], next_cursor: null, has_more: false } };
+      return { data: { status: 'applied', record: { user_id: userA, sync_id: args.p_sync_id, revision: 3, updated_at: '2026-10-26T01:00:00Z', deleted_at: null } } };
+    });
+    const service = createFinanceSyncService({ repository: createFinanceRepository(database, vi.fn()), client });
+
+    await service.syncNow(userA);
+    const pullCalls = client.rpc.mock.calls.filter(([name]) => name === 'pws_sync_pull');
+    expect(pullCalls).toHaveLength(1);
+    expect(database.syncConflicts.getRows()[0].status).toBe('resolved-local');
+  });
+
+  it('syncs extended preferences including theme and default category/payment choices', async () => {
+    await bindUser(database);
+    const repository = createFinanceRepository(database, vi.fn());
+    await repository.savePreferences({
+      id: 'app',
+      syncId: '66666666-6666-4666-8666-666666666666',
+      currency: 'USD',
+      theme: 'dark',
+      lightMode: false,
+      defaultCategoryId: 'cat-food',
+      defaultPaymentMethodId: 'pm-cash',
+      dateFormat: 'DD MMM YYYY',
+      notificationsEnabled: true
+    });
+    const client = makeClient(async (name, args) => {
+      if (name === 'pws_sync_pull') return { data: { changes: [], next_cursor: null, has_more: false } };
+      return { data: { status: 'applied', record: { user_id: userA, sync_id: args.p_sync_id, revision: 1, updated_at: '2026-12-06T00:00:00Z', deleted_at: null } } };
+    });
+    const service = createFinanceSyncService({ repository, client });
+    await service.syncNow(userA);
+
+    const applyCall = client.rpc.mock.calls.find(([name, args]) => name === 'pws_sync_apply' && args.p_collection === 'preferences');
+    expect(applyCall).toBeTruthy();
+    expect(applyCall[1].p_payload).toMatchObject({
+      currency: 'USD',
+      theme: 'dark',
+      default_category_id: 'cat-food',
+      default_payment_method_id: 'pm-cash'
+    });
+  });
 });
