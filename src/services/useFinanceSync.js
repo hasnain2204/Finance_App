@@ -239,17 +239,31 @@ export function useFinanceSync(repository, auth) {
 
     const handleMutation = () => {
       if (debounceTimer) clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(triggerSync, 30000);
+      debounceTimer = setTimeout(triggerSync, 2000);
 
       if (!maxWaitTimer) {
-        maxWaitTimer = setTimeout(triggerSync, 60000);
+        maxWaitTimer = setTimeout(triggerSync, 5000);
       }
     };
 
+    const flushPendingOnHide = () => {
+      if (debounceTimer || maxWaitTimer) {
+        void triggerSync();
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushPendingOnHide();
+    };
+
     window.addEventListener('finance:mutation', handleMutation);
+    window.addEventListener('pagehide', flushPendingOnHide);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       window.removeEventListener('finance:mutation', handleMutation);
+      window.removeEventListener('pagehide', flushPendingOnHide);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (debounceTimer) clearTimeout(debounceTimer);
       if (maxWaitTimer) clearTimeout(maxWaitTimer);
     };

@@ -10,6 +10,42 @@ const initialSessionState = {
   error: null
 };
 
+export function formatAuthErrorMessage(error) {
+  const code = String(error?.code || '').toLowerCase();
+  const raw = String(error?.message || '');
+  const normalized = raw.toLowerCase();
+
+  if (
+    code === 'over_email_send_rate_limit' ||
+    error?.status === 429 ||
+    normalized.includes('rate limit')
+  ) {
+    return 'Email link limit reached on the built-in mailer (2/hour). Switch to Email & Password for instant sign-up/sign-in, or configure custom SMTP in Supabase.';
+  }
+  if (normalized.includes('error sending') || normalized.includes('smtp') || error?.status >= 500) {
+    return 'Email delivery failed on the default server. Switch to Email & Password for instant account creation without waiting for an email.';
+  }
+  if (code === 'email_not_confirmed' || normalized.includes('email not confirmed')) {
+    return 'This email is awaiting confirmation. Use Verification link or confirm the account in Supabase Auth.';
+  }
+  return raw || 'The authentication request failed. Check your connection and try again.';
+}
+
+export async function enableCloudSyncForAccount(sync, userId) {
+  if (!sync || !userId) return;
+  if (sync.status?.ownerUserId && sync.status.ownerUserId !== userId) return;
+  try {
+    if (!sync.syncEnabled && sync.setSyncEnabled) {
+      await sync.setSyncEnabled(true);
+    }
+    if (sync.confirmInitialSync) {
+      await sync.confirmInitialSync(userId);
+    }
+  } catch {
+    // Cloud account stays connected even if immediate merge retries later.
+  }
+}
+
 export function observeAuthSession(client, onStateChange) {
   let active = true;
   let authEventVersion = 0;
@@ -95,7 +131,7 @@ export function useSupabaseAuth(client = supabaseClient, configuration = supabas
       setActionState({ loading: false, message, error: '' });
       return { data, error: null };
     } catch (error) {
-      const message = error?.message || 'The authentication request failed. Check your connection and try again.';
+      const message = formatAuthErrorMessage(error);
       setActionState({ loading: false, message: '', error: message });
       return { data: null, error };
     }

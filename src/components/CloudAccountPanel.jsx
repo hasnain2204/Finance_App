@@ -1,5 +1,6 @@
 import { ArrowLeft, Cloud, LogIn, LogOut, UserPlus } from 'lucide-react';
 import { useState } from 'react';
+import { enableCloudSyncForAccount } from '../services/useSupabaseAuth';
 
 const syncCollectionLabels = {
   categories: 'Categories',
@@ -31,8 +32,14 @@ export default function CloudAccountPanel({ onBack, onDataChanged, auth, sync, o
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (mode === 'sign-up') await auth.signUp(email, password);
-    else await auth.signIn(email, password);
+    const res = mode === 'sign-up'
+      ? await auth.signUp(email, password)
+      : await auth.signIn(email, password);
+    const connectedUserId = res?.data?.user?.id || res?.data?.session?.user?.id;
+    if (!res?.error && connectedUserId) {
+      await enableCloudSyncForAccount(sync, connectedUserId);
+      await refreshFinanceData();
+    }
     setPassword('');
   };
 
@@ -86,7 +93,15 @@ export default function CloudAccountPanel({ onBack, onDataChanged, auth, sync, o
               ) : null}
               {!sync.syncEnabled ? (
                 <div className="sync-actions">
-                  <p>Cloud Sync is off. Turn it on from About to review or transfer records.</p>
+                  <p>Cloud Sync is currently paused on this device.</p>
+                  <button
+                    type="button"
+                    className="primary-action full"
+                    onClick={() => runAndRefresh(() => enableCloudSyncForAccount(sync, auth.user.id))}
+                    disabled={sync.busy}
+                  >
+                    Enable &amp; Sync Data Now
+                  </button>
                   <button type="button" className="link-button" onClick={onManageSync}>
                     Manage Cloud Sync
                   </button>

@@ -125,4 +125,17 @@ describe('Supabase authentication session handling', () => {
     await act(async () => result.current.signIn('user@example.com', 'password'));
     expect(result.current.actionError).toBe(configuration.error);
   });
+
+  it('translates email rate-limit errors into a helpful message guiding instant password sign-up', async () => {
+    const { client } = createAuthClient();
+    client.auth.signInWithOtp.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'over_email_send_rate_limit', message: 'Email rate limit exceeded' }
+    });
+    const { result } = renderHook(() => useSupabaseAuth(client, { configured: true, error: null }));
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => result.current.sendEmailVerificationLink('user@gmail.com'));
+    expect(result.current.actionError).toContain('Email & Password');
+  });
 });

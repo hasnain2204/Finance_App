@@ -103,4 +103,32 @@ describe('HomeScreen', () => {
     const expensePills = getAllByText(/PKR 10,000/);
     expect(expensePills.length).toBeGreaterThan(0);
   });
+
+  it('keeps expanded hero card in flow without layout-collapsing sticky swap on scroll', async () => {
+    const { fireEvent } = await import('@testing-library/react');
+    const { container } = render(
+      <HomeScreen
+        preferences={dummyPreferences}
+        budgets={[]}
+        budgetHistory={[]}
+        totalBudgetPaisa={0}
+        transactions={[]}
+        weeklySpending={[]}
+        transactionHistory={[]}
+        categoryMap={{}}
+        paymentMap={{}}
+        onOpenAddExpense={vi.fn()}
+        onOpenBudget={vi.fn()}
+        onOpenTransactions={vi.fn()}
+        onOpenTransaction={vi.fn()}
+      />
+    );
+
+    const heroCard = container.querySelector('.hero-panel.home-summary-card');
+    expect(heroCard).toBeTruthy();
+    fireEvent.scroll(window, { target: { scrollY: 320 } });
+    expect(heroCard.className).not.toContain('is-compact-sticky');
+    expect(container.querySelector('.expanded-hero-content')).toBeTruthy();
+    expect(container.querySelector('.compact-hero-dock')).toBeTruthy();
+  });
 });

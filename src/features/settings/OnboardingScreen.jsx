@@ -1,20 +1,42 @@
 import { ShieldCheck, WalletCards } from 'lucide-react';
 import { useState } from 'react';
 import { StatusMessage } from '../../components/ui';
+import { enableCloudSyncForAccount } from '../../services/useSupabaseAuth';
 
 export function OnboardingScreen({
   onboardingName,
   setOnboardingName,
   status,
   auth,
+  sync,
   onContinue
 }) {
+  const [authTab, setAuthTab] = useState('link');
+  const [passwordMode, setPasswordMode] = useState('sign-up');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
   const handleSendVerificationLink = async (event) => {
     event.preventDefault();
     if (!auth?.isConfigured) return;
-    await auth.sendEmailVerificationLink(email);
+    const res = await auth.sendEmailVerificationLink(email);
+    const connectedUserId = res?.data?.user?.id || res?.data?.session?.user?.id;
+    if (connectedUserId) {
+      await enableCloudSyncForAccount(sync, connectedUserId);
+    }
+  };
+
+  const handlePasswordAuth = async (event) => {
+    event.preventDefault();
+    if (!auth?.isConfigured) return;
+    const res = passwordMode === 'sign-up'
+      ? await auth.signUp(email, password)
+      : await auth.signIn(email, password);
+    const connectedUserId = res?.data?.user?.id || res?.data?.session?.user?.id;
+    if (!res?.error && connectedUserId) {
+      await enableCloudSyncForAccount(sync, connectedUserId);
+    }
+    setPassword('');
   };
 
   const connectedEmail = auth?.user?.email;
@@ -54,25 +76,94 @@ export function OnboardingScreen({
                 {auth.user.email_confirmed_at ? 'Verified' : 'Account connected'}: {connectedEmail}
               </p>
             ) : (
-              <form className="onboarding-email-form" onSubmit={handleSendVerificationLink}>
-                <label htmlFor="onboarding-email">Email address</label>
-                <input
-                  id="onboarding-email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="you@gmail.com"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  required
-                />
-                <button
-                  type="submit"
-                  className="secondary-button"
-                  disabled={!auth?.isConfigured || auth.actionLoading}
-                >
-                  {auth?.actionLoading ? 'Sending link…' : 'Send verification link'}
-                </button>
+              <div className="onboarding-auth-stack">
+                <div className="onboarding-auth-tabs" role="tablist" aria-label="Account connection method">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authTab === 'link'}
+                    className={`onboarding-auth-tab ${authTab === 'link' ? 'active' : ''}`}
+                    onClick={() => setAuthTab('link')}
+                  >
+                    Verification link
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authTab === 'password'}
+                    className={`onboarding-auth-tab ${authTab === 'password' ? 'active' : ''}`}
+                    onClick={() => setAuthTab('password')}
+                  >
+                    Email &amp; Password
+                  </button>
+                </div>
+
+                {authTab === 'link' ? (
+                  <form className="onboarding-email-form" onSubmit={handleSendVerificationLink}>
+                    <label htmlFor="onboarding-email">Email address</label>
+                    <input
+                      id="onboarding-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="you@gmail.com"
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      required
+                    />
+                    <button
+                      type="submit"
+                      className="secondary-button"
+                      disabled={!auth?.isConfigured || auth.actionLoading}
+                    >
+                      {auth?.actionLoading ? 'Sending link…' : 'Send verification link'}
+                    </button>
+                  </form>
+                ) : (
+                  <form className="onboarding-email-form" onSubmit={handlePasswordAuth}>
+                    <label htmlFor="onboarding-email">Email address</label>
+                    <input
+                      id="onboarding-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="you@gmail.com"
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      required
+                    />
+                    <label htmlFor="onboarding-password">Password</label>
+                    <input
+                      id="onboarding-password"
+                      name="password"
+                      type="password"
+                      minLength={6}
+                      autoComplete={passwordMode === 'sign-up' ? 'new-password' : 'current-password'}
+                      placeholder="At least 6 characters"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      required
+                    />
+                    <button
+                      type="submit"
+                      className="secondary-button"
+                      disabled={!auth?.isConfigured || auth.actionLoading}
+                    >
+                      {auth?.actionLoading
+                        ? (passwordMode === 'sign-up' ? 'Creating account…' : 'Signing in…')
+                        : (passwordMode === 'sign-up' ? 'Create account' : 'Sign in')}
+                    </button>
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => setPasswordMode((current) => current === 'sign-up' ? 'sign-in' : 'sign-up')}
+                      disabled={auth?.actionLoading}
+                    >
+                      {passwordMode === 'sign-up' ? 'Already have an account? Sign in' : 'New user? Create account'}
+                    </button>
+                  </form>
+                )}
+
                 {!auth?.isConfigured ? (
                   <p className="onboarding-email-help" role="status">
                     Email verification is unavailable until cloud account setup is configured. You can still continue and use the app offline.
@@ -80,7 +171,7 @@ export function OnboardingScreen({
                 ) : null}
                 {auth?.actionError ? <p className="cloud-auth-error" role="alert">{auth.actionError}</p> : null}
                 {auth?.message ? <p className="cloud-auth-message" role="status">{auth.message}</p> : null}
-              </form>
+              </div>
             )}
           </div>
 

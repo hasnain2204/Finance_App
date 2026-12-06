@@ -116,15 +116,15 @@ describe('finance sync lifecycle triggers', () => {
         }));
       });
 
-      // 15 seconds passed: not triggered yet (debounced to 30s)
+      // 1 second passed: not triggered yet (debounced to 2s)
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(15000);
+        await vi.advanceTimersByTimeAsync(1000);
       });
       expect(service.syncNow).toHaveBeenCalledTimes(1);
 
-      // 16 more seconds passed (31s total): debounced timer fires!
+      // 1.5 more seconds passed (2.5s total): debounced timer fires!
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(16000);
+        await vi.advanceTimersByTimeAsync(1500);
       });
       expect(service.syncNow).toHaveBeenCalledTimes(2);
     } finally {

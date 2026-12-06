@@ -26,30 +26,35 @@ export function HomeScreen({
   onOpenTransactions,
   onOpenTransaction
 }) {
-  const [isCompact, setIsCompact] = useState(false);
-  const sentinelRef = useRef(null);
+  const [showCompactDock, setShowCompactDock] = useState(false);
+  const heroRef = useRef(null);
 
   useEffect(() => {
-    let ticking = false;
-    const handleScroll = () => {
-      if (!ticking) {
-        window.requestAnimationFrame(() => {
-          if (sentinelRef.current) {
-            const rect = sentinelRef.current.getBoundingClientRect();
-            // Fluid progressive transition starts as soon as greeting is halfway scrolled
-            setIsCompact(rect.top <= 48);
-          } else {
-            setIsCompact(window.scrollY > 40);
-          }
-          ticking = false;
-        });
-        ticking = true;
-      }
+    let rafId = null;
+    const measureScroll = () => {
+      rafId = null;
+      const node = heroRef.current;
+      if (!node) return;
+      const { bottom } = node.getBoundingClientRect();
+      // Hysteresis (show <= 12px, hide >= 68px) eliminates scroll-boundary oscillation.
+      setShowCompactDock((prev) => (prev ? bottom < 68 : bottom <= 12));
     };
 
+    const handleScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(measureScroll);
+    };
+
+    const appShell = document.querySelector('.app-shell');
     window.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener('scroll', handleScroll);
+    if (appShell) appShell.addEventListener('scroll', handleScroll, { passive: true });
+    measureScroll();
+
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (appShell) appShell.removeEventListener('scroll', handleScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   const { displayedBudget, remainingBudget: availableBalance, monthlyExpense } = useMemo(() => {
@@ -76,21 +81,11 @@ export function HomeScreen({
 
   return (
     <div className="home-dashboard">
-      <section className="home-heading-meta">
-        <h2>{`${getSmartGreeting()}, ${preferences?.name || 'User'}`}</h2>
-        <p>{new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
-      </section>
-
-      <div ref={sentinelRef} className="hero-scroll-sentinel" aria-hidden="true" />
-
-      <motion.section
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-        className={`hero-panel home-summary-card ${isCompact ? 'is-compact-sticky' : ''}`}
-        aria-label="Financial summary overview"
+      <div
+        className={`compact-hero-dock ${showCompactDock ? 'is-visible' : ''}`}
+        aria-hidden={!showCompactDock}
       >
-        <div className="compact-sticky-stats" aria-label="Key statistics summary">
+        <div className="compact-sticky-stats" aria-label="Pinned balance summary">
           <div className="compact-stat-item">
             <span className="compact-stat-label">Available</span>
             {availableBalance === null ? (
@@ -116,7 +111,31 @@ export function HomeScreen({
             </strong>
           </div>
         </div>
+        <button
+          type="button"
+          className="compact-dock-add"
+          onClick={onOpenAddExpense}
+          tabIndex={showCompactDock ? 0 : -1}
+          aria-label="Quick add transaction"
+          title="Add Transaction"
+        >
+          <Plus size={16} />
+        </button>
+      </div>
 
+      <section className="home-heading-meta">
+        <h2>{`${getSmartGreeting()}, ${preferences?.name || 'User'}`}</h2>
+        <p>{new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      </section>
+
+      <motion.section
+        ref={heroRef}
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+        className="hero-panel home-summary-card"
+        aria-label="Financial summary overview"
+      >
         <div className="expanded-hero-content">
           <div className="home-balance">
             <span>Available balance</span>

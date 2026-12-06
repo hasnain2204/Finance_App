@@ -730,9 +730,15 @@ export function AnalyticsScreen({
             </h2>
           </div>
         </PanelHeader>
-        <div className="monthly-trend-chart" role="img" aria-label={`Expense totals for ${trendMonthsCount} months`}>
+        <div
+          className="monthly-trend-chart"
+          style={{ '--month-cols': dynamicMonthlyTrend.length }}
+          role="img"
+          aria-label={`Expense totals for ${trendMonthsCount} months`}
+        >
           {dynamicMonthlyTrend.map((month) => {
             const barHeight = month.amount > 0 ? Math.max(8, (month.amount / activeHighestTrend) * 100) : 0;
+            const isCurrentMonth = month.month === currentMonth;
             const compactLabel = month.amount >= 1_000_000
               ? `${(month.amount / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
               : month.amount >= 1000
@@ -741,7 +747,7 @@ export function AnalyticsScreen({
                   ? String(Math.round(month.amount))
                   : '—';
             return (
-              <div className="monthly-trend-column" key={month.month}>
+              <div className={`monthly-trend-column ${isCurrentMonth ? 'is-current' : ''}`} key={month.month}>
                 <strong title={`${month.month}: ${formatCurrency(month.amount)}`}>
                   {compactLabel}
                 </strong>

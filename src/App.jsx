@@ -270,6 +270,7 @@ function AppContent({ app, activateCloudRuntime }) {
         setOnboardingName={app.setOnboardingName}
         status={status}
         auth={auth}
+        sync={sync}
         onContinue={app.handleContinueOnboarding}
       />
     );
