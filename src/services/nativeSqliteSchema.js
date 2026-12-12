@@ -1,5 +1,5 @@
 export const NATIVE_SQLITE_DATABASE_NAME = 'pws-v1-native';
-export const NATIVE_SQLITE_SCHEMA_VERSION = 2;
+export const NATIVE_SQLITE_SCHEMA_VERSION = 3;
 
 const schemaVersion1Statements = [
   `CREATE TABLE IF NOT EXISTS categories (
@@ -138,6 +138,19 @@ export const NATIVE_SQLITE_UPGRADES = [
       'CREATE INDEX IF NOT EXISTS sync_outbox_entity_idx ON sync_outbox(collection, sync_id, created_at);',
       'CREATE INDEX IF NOT EXISTS sync_conflicts_owner_status_idx ON sync_conflicts(owner_user_id, status);',
       'CREATE INDEX IF NOT EXISTS sync_entity_state_updated_idx ON sync_entity_state(updated_at);'
+    ]
+  },
+  {
+    toVersion: 3,
+    statements: [
+      'ALTER TABLE preferences ADD COLUMN theme TEXT;',
+      'ALTER TABLE preferences ADD COLUMN default_category_id TEXT;',
+      'ALTER TABLE preferences ADD COLUMN default_payment_method_id TEXT;',
+      'ALTER TABLE preferences ADD COLUMN default_budget_type_id TEXT;',
+      'ALTER TABLE preferences ADD COLUMN category_order_json TEXT;',
+      'ALTER TABLE preferences ADD COLUMN payment_method_order_json TEXT;',
+      'ALTER TABLE preferences ADD COLUMN budget_types_json TEXT;',
+      'ALTER TABLE preferences ADD COLUMN language TEXT;'
     ]
   }
 ];

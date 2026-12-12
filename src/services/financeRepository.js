@@ -413,11 +413,62 @@ export function createFinanceRepository(database, seed, localNotes = notesReposi
             const fallbackCategory = await database.categories.get(fallbackCategoryId);
             const fallbackSyncId = fallbackCategory?.syncId || null;
 
-            const [txs, entries, existingBudgets] = await Promise.all([
+            const [txs, entries, existingBudgets, fallbackEntries, fallbackBudgets] = await Promise.all([
               database.transactions.where('categoryId').equals(id).toArray(),
               database.budgetHistory.where('categoryId').equals(id).toArray(),
-              database.budgets.where('categoryId').equals(id).toArray()
+              database.budgets.where('categoryId').equals(id).toArray(),
+              database.budgetHistory.where('categoryId').equals(fallbackCategoryId).toArray(),
+              database.budgets.where('categoryId').equals(fallbackCategoryId).toArray()
             ]);
+            const sourceBudgetsByMonth = new Map(existingBudgets.map((budget) => [budget.month, budget]));
+            const fallbackBudgetsByMonth = new Map(fallbackBudgets.map((budget) => [budget.month, budget]));
+            const affectedMonths = new Set([
+              ...existingBudgets.map((budget) => budget.month),
+              ...entries.filter((entry) => entry.entryType !== 'addition').map((entry) => entry.month)
+            ]);
+            const mergedHistoryAmounts = new Map();
+
+            for (const month of affectedMonths) {
+              const sourceHistory = entries
+                .filter((entry) => entry.month === month && entry.entryType !== 'addition')
+                .sort((a, b) => String(a.createdAt || a.date || '').localeCompare(String(b.createdAt || b.date || '')));
+              const targetHistory = fallbackEntries
+                .filter((entry) => entry.month === month && entry.entryType !== 'addition')
+                .sort((a, b) => String(a.createdAt || a.date || '').localeCompare(String(b.createdAt || b.date || '')));
+              const historyById = new Map([...sourceHistory, ...targetHistory].map((entry) => [entry.id, entry]));
+              const orderedHistory = [...historyById.values()].sort((a, b) => (
+                String(a.createdAt || a.date || '').localeCompare(String(b.createdAt || b.date || '')) ||
+                String(a.id).localeCompare(String(b.id))
+              ));
+              const initialAmount = (history, budget) => (
+                history.length
+                  ? Number(history[0].previousAmount || 0)
+                  : Number(budget?.amount || 0)
+              );
+              let sourceAmount = initialAmount(sourceHistory, sourceBudgetsByMonth.get(month));
+              let targetAmount = initialAmount(targetHistory, fallbackBudgetsByMonth.get(month));
+
+              for (const entry of orderedHistory) {
+                const previousAmount = sourceAmount + targetAmount;
+                const nextAmount = entry.amount === null || entry.amount === undefined
+                  ? (entry.categoryId === id ? sourceAmount : targetAmount)
+                  : Number(entry.amount);
+                if (entry.categoryId === id) sourceAmount = nextAmount;
+                else targetAmount = nextAmount;
+                const updatedEntry = {
+                  ...entry,
+                  categoryId: fallbackCategoryId,
+                  categorySyncId: fallbackSyncId,
+                  previousAmount,
+                  amount: sourceAmount + targetAmount
+                };
+                await database.budgetHistory.put(updatedEntry);
+                await enqueueLocalMutation(database, {
+                  collection: 'budgetHistory', operation: 'upsert', record: updatedEntry
+                });
+              }
+              mergedHistoryAmounts.set(month, sourceAmount + targetAmount);
+            }
 
             for (const tx of txs) {
               const updatedTx = { ...tx, categoryId: fallbackCategoryId, categorySyncId: fallbackSyncId };
@@ -427,7 +478,7 @@ export function createFinanceRepository(database, seed, localNotes = notesReposi
               });
             }
 
-            for (const entry of entries) {
+            for (const entry of entries.filter((entry) => entry.entryType === 'addition')) {
               const updatedEntry = { ...entry, categoryId: fallbackCategoryId, categorySyncId: fallbackSyncId };
               await database.budgetHistory.put(updatedEntry);
               await enqueueLocalMutation(database, {
@@ -436,11 +487,50 @@ export function createFinanceRepository(database, seed, localNotes = notesReposi
             }
 
             for (const b of existingBudgets) {
-              const updatedB = { ...b, categoryId: fallbackCategoryId, categorySyncId: fallbackSyncId };
-              await database.budgets.put(updatedB);
+              const targetId = `budget-${b.month}-${fallbackCategoryId}`;
+              const fallbackBudget = fallbackBudgetsByMonth.get(b.month) ||
+                await database.budgets.get(targetId);
+
+              if (fallbackBudget) {
+                const mergedBudget = {
+                  ...fallbackBudget,
+                  id: targetId,
+                  categoryId: fallbackCategoryId,
+                  categorySyncId: fallbackSyncId,
+                  amount: mergedHistoryAmounts.get(b.month) ??
+                    Number(fallbackBudget.amount || 0) + Number(b.amount || 0),
+                  syncId: fallbackBudget.syncId || createSyncId()
+                };
+                if (fallbackBudget.id !== targetId) await database.budgets.delete(fallbackBudget.id);
+                await database.budgets.put(mergedBudget);
+                await enqueueLocalMutation(database, {
+                  collection: 'budgets', operation: 'upsert', record: mergedBudget
+                });
+                fallbackBudgetsByMonth.set(b.month, mergedBudget);
+
+                const deletable = b.syncId ? b : { ...b, syncId: createSyncId() };
+                if (deletable !== b) await database.budgets.put(deletable);
+                await enqueueLocalMutation(database, {
+                  collection: 'budgets', operation: 'delete', record: deletable
+                });
+                await database.budgets.delete(b.id);
+                continue;
+              }
+
+              const reassignedBudget = {
+                ...b,
+                id: targetId,
+                categoryId: fallbackCategoryId,
+                categorySyncId: fallbackSyncId,
+                amount: mergedHistoryAmounts.get(b.month) ?? b.amount,
+                syncId: b.syncId || createSyncId()
+              };
+              if (b.id !== targetId) await database.budgets.delete(b.id);
+              await database.budgets.put(reassignedBudget);
               await enqueueLocalMutation(database, {
-                collection: 'budgets', operation: 'upsert', record: updatedB
+                collection: 'budgets', operation: 'upsert', record: reassignedBudget
               });
+              fallbackBudgetsByMonth.set(b.month, reassignedBudget);
             }
           } else {
             const [transaction, historyEntry, budget] = await Promise.all([

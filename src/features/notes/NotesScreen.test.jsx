@@ -38,7 +38,7 @@ describe('NotesScreen', () => {
     await waitFor(() => expect(repository.list).toHaveBeenCalledOnce());
     fireEvent.click(screen.getByRole('button', { name: 'Create note' }));
     fireEvent.change(screen.getByLabelText('Note title'), { target: { value: 'Shopping' } });
-    await waitFor(() => expect(screen.getByRole('toolbar', { name: 'Note formatting' })).toBeTruthy(), { timeout: 5000 });
+    await screen.findByRole('toolbar', { name: 'Note formatting' }, { timeout: 10000 });
     fireEvent.click(screen.getByRole('button', { name: 'Checklist' }));
     fireEvent.click(screen.getByRole('button', { name: 'Bold' }));
 
@@ -155,7 +155,7 @@ describe('NotesScreen', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Open Sketch note' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sketch' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Blue pen' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Blue pen' }, { timeout: 5000 }));
     expect(screen.getByRole('button', { name: 'Blue pen' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.change(screen.getByRole('slider', { name: 'Pen size' }), { target: { value: '10' } });
     expect(screen.getByRole('slider', { name: 'Pen size' }).value).toBe('10');

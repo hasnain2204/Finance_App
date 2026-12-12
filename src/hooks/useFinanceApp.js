@@ -534,9 +534,16 @@ export function useFinanceApp(repository = financeRepository) {
     try {
       await repository.saveTransaction(editingTransactionId, nextPayload);
       const currentMonth = getLocalDateString().slice(0, 7);
-      const updatedMonthlyExpense = nextPayload.date.startsWith(currentMonth)
-        ? monthlyExpense + fromPaisa(nextPayload.amount)
-        : monthlyExpense;
+      const previousTransaction = editingTransactionId
+        ? transactions.find((transaction) => transaction.id === editingTransactionId)
+        : null;
+      const previousMonthlyExpense = previousTransaction?.date?.startsWith(currentMonth)
+        ? toPaisa(previousTransaction.amount)
+        : 0;
+      const nextMonthlyExpense = nextPayload.date.startsWith(currentMonth) ? nextPayload.amount : 0;
+      const updatedMonthlyExpense = fromPaisa(
+        toPaisa(monthlyExpense) - previousMonthlyExpense + nextMonthlyExpense
+      );
       checkAndNotifyBudgetThreshold({
         enabled: Boolean(preferences?.notificationsEnabled),
         monthlyExpense: updatedMonthlyExpense,

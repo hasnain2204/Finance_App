@@ -69,7 +69,9 @@ function toWireRecord(collection, row) {
       amount_paisa: integerPaisa(row.amount, 'Budget history amount', { allowNull: true }),
       description: row.description || '',
       budget_category: row.budgetCategory ?? null,
-      entry_type: row.entryType ?? null
+      entry_type: row.entryType ?? null,
+      period_type: row.periodType || 'month',
+      duration_days: row.durationDays ?? null
     };
     case 'preferences': {
       const hasUiSettings = row.categoryOrder || row.paymentMethodOrder || row.budgetTypes || row.language;
@@ -112,7 +114,9 @@ function toRemoteWireRecord(collection, row) {
   if (collection === 'budgetHistory') return {
     month: row.month, category_sync_id: row.category_sync_id || null, date: row.date,
     previous_amount_paisa: row.previous_amount_paisa ?? null, amount_paisa: row.amount_paisa ?? null,
-    description: row.description || '', budget_category: row.budget_category ?? null, entry_type: row.entry_type ?? null
+    description: row.description || '', budget_category: row.budget_category ?? null,
+    entry_type: row.entry_type ?? null, period_type: row.period_type || 'month',
+    duration_days: row.duration_days ?? null
   };
   if (collection === 'preferences') return {
     currency: row.currency ?? null,
@@ -221,7 +225,9 @@ async function fromWireRecord(database, collection, remote) {
       amount: historyAmount,
       description: remote.description || '',
       budgetCategory: remote.budget_category,
-      entryType: remote.entry_type
+      entryType: remote.entry_type,
+      periodType: remote.period_type || 'month',
+      durationDays: remote.duration_days ?? null
     };
   }
   if (collection === 'preferences') {
@@ -571,7 +577,7 @@ export function createFinanceSyncService({
       try {
         const state = await database.syncEntityState.get(getSyncEntityStateId(entry.collection, entry.syncId));
         const baseRevision = state?.revision ?? entry.baseRevision ?? null;
-        const response = await rpc('pws_sync_apply', {
+        let response = await rpc('pws_sync_apply', {
           p_collection: entry.collection,
           p_operation: entry.operation,
           p_sync_id: entry.syncId,
@@ -579,6 +585,21 @@ export function createFinanceSyncService({
           p_base_revision: baseRevision,
           p_payload: entry.operation === 'delete' ? {} : toWireRecord(entry.collection, entry.payload)
         });
+        if (response?.status === 'applied' && entry.collection === 'budgetHistory' && entry.operation === 'upsert') {
+          const durationRecord = await rpc('pws_sync_apply_budget_duration', {
+            p_sync_id: entry.syncId,
+            p_base_revision: Number(response.record?.revision),
+            p_period_type: entry.payload.periodType || 'month',
+            p_duration_days: entry.payload.durationDays ?? null
+          });
+          if (durationRecord?.status === 'conflict' && durationRecord.record) {
+            response = durationRecord;
+          } else if (durationRecord?.user_id !== userId || durationRecord?.sync_id !== entry.syncId) {
+            throw new Error('The server duration acknowledgement did not match the signed-in owner and stable record ID.');
+          } else {
+            response.record = durationRecord;
+          }
+        }
         if (response?.status === 'conflict' && response.record) {
           const identityCollisionAllowed = ['budgets', 'preferences'].includes(entry.collection);
           if (response.record.user_id !== userId ||

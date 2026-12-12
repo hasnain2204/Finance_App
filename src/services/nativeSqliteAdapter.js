@@ -48,10 +48,16 @@ const stores = {
   preferences: {
     table: 'preferences',
     key: 'id',
+    jsonFields: ['categoryOrder', 'paymentMethodOrder', 'budgetTypes'],
     fields: [
       ['id', 'id'], ['syncId', 'sync_id'], ['currency', 'currency'], ['lightMode', 'light_mode'],
       ['name', 'name'], ['onboardingCompleted', 'onboarding_completed'],
-      ['dateFormat', 'date_format'], ['notificationsEnabled', 'notifications_enabled']
+      ['dateFormat', 'date_format'], ['notificationsEnabled', 'notifications_enabled'],
+      ['theme', 'theme'], ['defaultCategoryId', 'default_category_id'],
+      ['defaultPaymentMethodId', 'default_payment_method_id'],
+      ['defaultBudgetTypeId', 'default_budget_type_id'],
+      ['categoryOrder', 'category_order_json'], ['paymentMethodOrder', 'payment_method_order_json'],
+      ['budgetTypes', 'budget_types_json'], ['language', 'language']
     ]
   },
   syncOutbox: {

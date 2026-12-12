@@ -488,6 +488,106 @@ describe('offline-first finance sync queue', () => {
     });
   });
 
+  it('syncs custom budget durations and restores them from remote history', async () => {
+    await bindUser(database);
+    const syncId = '77777777-7777-4777-8777-777777777777';
+    const historyRecord = {
+      id: 1,
+      syncId,
+      month: '2026-12',
+      categoryId: 'overall',
+      date: '2026-12-06',
+      amount: 12500,
+      description: 'Short budget period',
+      budgetCategory: 'Salary',
+      entryType: 'addition',
+      periodType: 'custom_days',
+      durationDays: 15,
+      createdAt: '2026-12-06T00:00:00Z'
+    };
+    await database.budgetHistory.put(historyRecord);
+    await enqueueLocalMutation(database, {
+      collection: 'budgetHistory',
+      operation: 'upsert',
+      record: historyRecord
+    });
+    const client = makeClient(async (name, args) => {
+      if (name === 'pws_sync_pull') return { data: { changes: [], next_cursor: null, has_more: false } };
+      if (name === 'pws_sync_apply_budget_duration') return { data: {
+        user_id: userA,
+        sync_id: args.p_sync_id,
+        revision: args.p_base_revision + 1,
+        period_type: args.p_period_type,
+        duration_days: args.p_duration_days,
+        updated_at: '2026-12-06T00:00:00Z',
+        deleted_at: null
+      } };
+      return { data: { status: 'applied', record: {
+        user_id: userA, sync_id: args.p_sync_id, revision: 1,
+        updated_at: '2026-12-06T00:00:00Z', deleted_at: null
+      } } };
+    });
+    const service = createFinanceSyncService({ repository: createFinanceRepository(database, vi.fn()), client });
+
+    await service.syncNow(userA);
+
+    const applyCall = client.rpc.mock.calls.find(([name, args]) => (
+      name === 'pws_sync_apply' && args.p_collection === 'budgetHistory'
+    ));
+    expect(applyCall[1].p_payload).toMatchObject({
+      period_type: 'custom_days',
+      duration_days: 15
+    });
+    expect(client.rpc).toHaveBeenCalledWith('pws_sync_apply_budget_duration', expect.objectContaining({
+      p_sync_id: syncId,
+      p_base_revision: 1,
+      p_period_type: 'custom_days',
+      p_duration_days: 15
+    }));
+
+    const remoteClient = makeClient(async (name) => {
+      if (name === 'pws_sync_pull') return { data: {
+        changes: [{
+          collection: 'budgetHistory',
+          record: {
+            user_id: userA,
+            sync_id: syncId,
+            revision: 1,
+            month: '2026-12',
+            category_sync_id: null,
+            date: '2026-12-06',
+            previous_amount_paisa: null,
+            amount_paisa: 12500,
+            description: 'Short budget period',
+            budget_category: 'Salary',
+            entry_type: 'addition',
+            period_type: 'custom_days',
+            duration_days: 15,
+            created_at: '2026-12-06T00:00:00Z',
+            updated_at: '2026-12-06T00:00:00Z',
+            deleted_at: null
+          }
+        }],
+        next_cursor: { revision: 1 },
+        has_more: false
+      } };
+      return { data: {} };
+    });
+    const remoteDatabase = makeDatabase();
+    await bindUser(remoteDatabase);
+    const remoteService = createFinanceSyncService({
+      repository: createFinanceRepository(remoteDatabase, vi.fn()),
+      client: remoteClient
+    });
+
+    await remoteService.syncNow(userA);
+
+    expect(remoteDatabase.budgetHistory.getRows()[0]).toMatchObject({
+      periodType: 'custom_days',
+      durationDays: 15
+    });
+  });
+
   it('restores a supported language from remote preference settings', async () => {
     await bindUser(database);
     const syncId = '66666666-6666-4666-8666-666666666666';

@@ -59,7 +59,7 @@ describe('AddBudgetScreen', () => {
       }
     });
 
-    const { getByRole, getAllByRole, rerender } = render(
+    const { getByRole, rerender } = render(
       <AddBudgetScreen
         budgetFormRef={{ current: null }}
         editingBudgetHistoryId={null}
@@ -102,7 +102,7 @@ describe('AddBudgetScreen', () => {
     const daysPicker = getByRole('button', { name: '15' });
     fireEvent.click(daysPicker);
     expect(getByRole('dialog', { name: 'Budget duration in days' })).toBeTruthy();
-    expect(getAllByRole('option')).toHaveLength(365);
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(365);
     fireEvent.click(getByRole('option', { name: '7' }));
     expect(selectedDaysValue).toBe('7');
   });

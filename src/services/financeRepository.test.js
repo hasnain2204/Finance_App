@@ -245,6 +245,121 @@ describe('finance repository', () => {
     expect(accountBackup).not.toHaveProperty('noteTemplates');
   });
 
+  it('re-keys a reassigned category budget while preserving its sync identity', async () => {
+    const database = createDatabase({
+      categories: [
+        { id: 'cat-food', syncId: '10000000-0000-4000-8000-000000000001', name: 'Food', type: 'expense' },
+        { id: 'cat-general', syncId: '10000000-0000-4000-8000-000000000099', name: 'General', type: 'expense' }
+      ],
+      budgets: [{
+        id: 'budget-2026-10-cat-food',
+        syncId: '70000000-0000-4000-8000-000000000001',
+        categoryId: 'cat-food',
+        categorySyncId: '10000000-0000-4000-8000-000000000001',
+        month: '2026-10',
+        amount: 50000
+      }]
+    });
+    const repository = createFinanceRepository(database, vi.fn());
+
+    await expect(repository.deleteCategory('cat-food', 'cat-general')).resolves.toBe(true);
+
+    expect(database.budgets.getRows()).toEqual([expect.objectContaining({
+      id: 'budget-2026-10-cat-general',
+      syncId: '70000000-0000-4000-8000-000000000001',
+      categoryId: 'cat-general',
+      categorySyncId: '10000000-0000-4000-8000-000000000099',
+      amount: 50000
+    })]);
+  });
+
+  it('merges colliding category budgets and queues deletion of the old sync record', async () => {
+    const oldBudgetSyncId = '70000000-0000-4000-8000-000000000001';
+    const generalBudgetSyncId = '70000000-0000-4000-8000-000000000099';
+    const database = createDatabase({
+      categories: [
+        { id: 'cat-food', syncId: '10000000-0000-4000-8000-000000000001', name: 'Food', type: 'expense' },
+        { id: 'cat-general', syncId: '10000000-0000-4000-8000-000000000099', name: 'General', type: 'expense' }
+      ],
+      budgets: [
+        {
+          id: 'budget-2026-10-cat-food',
+          syncId: oldBudgetSyncId,
+          categoryId: 'cat-food',
+          categorySyncId: '10000000-0000-4000-8000-000000000001',
+          month: '2026-10',
+          amount: 50000
+        },
+        {
+          id: 'budget-2026-10-cat-general',
+          syncId: generalBudgetSyncId,
+          categoryId: 'cat-general',
+          categorySyncId: '10000000-0000-4000-8000-000000000099',
+          month: '2026-10',
+          amount: 15000
+        }
+      ],
+      budgetHistory: [
+        {
+          id: 1,
+          syncId: '80000000-0000-4000-8000-000000000001',
+          month: '2026-10',
+          categoryId: 'cat-general',
+          date: '2026-10-01',
+          createdAt: '2026-10-01T00:00:00.000Z',
+          previousAmount: null,
+          amount: 15000,
+          entryType: 'adjustment'
+        },
+        {
+          id: 2,
+          syncId: '80000000-0000-4000-8000-000000000002',
+          month: '2026-10',
+          categoryId: 'cat-food',
+          date: '2026-10-10',
+          createdAt: '2026-10-10T00:00:00.000Z',
+          previousAmount: null,
+          amount: 50000,
+          entryType: 'adjustment'
+        }
+      ]
+    });
+    const repository = createFinanceRepository(database, vi.fn());
+
+    await expect(repository.deleteCategory('cat-food', 'cat-general')).resolves.toBe(true);
+
+    expect(database.budgets.getRows()).toEqual([expect.objectContaining({
+      id: 'budget-2026-10-cat-general',
+      syncId: generalBudgetSyncId,
+      categoryId: 'cat-general',
+      amount: 65000
+    })]);
+    expect(database.budgetHistory.getRows()).toContainEqual(expect.objectContaining({
+      id: 2,
+      categoryId: 'cat-general',
+      previousAmount: 15000,
+      amount: 65000
+    }));
+
+    await repository.deleteTransactionOrBudgetHistory({
+      id: 2,
+      historyType: 'budget',
+      month: '2026-10',
+      categoryId: 'cat-general',
+      entryType: 'adjustment'
+    });
+
+    expect(database.budgets.getRows()).toContainEqual(expect.objectContaining({
+      id: 'budget-2026-10-cat-general',
+      amount: 15000
+    }));
+    expect(database.syncOutbox.getRows()).toContainEqual(expect.objectContaining({
+      collection: 'budgets',
+      syncId: oldBudgetSyncId,
+      operation: 'delete'
+    }));
+  });
+
   it('restores a validated v4 backup while preserving stable identities and references', async () => {
     const database = createDatabase({
       transactions: [{ id: 9, title: 'Replace me' }]

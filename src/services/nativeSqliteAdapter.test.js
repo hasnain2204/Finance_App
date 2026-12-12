@@ -104,4 +104,55 @@ describe('native SQLite Dexie adapter transaction bridge', () => {
     expect(outboxCall[2]).toBe(false);
     expect(nativeDatabase.commitTransaction).toHaveBeenCalledOnce();
   });
+
+  it('round-trips extended language, theme, defaults, and ordering preferences', async () => {
+    const database = createNativeSqliteAdapter();
+    nativeDatabase.query.mockResolvedValueOnce({ values: [{
+      id: 'app',
+      sync_id: '88000000-0000-4000-8000-000000000001',
+      currency: 'PKR',
+      light_mode: 0,
+      theme: 'dark',
+      default_category_id: 'food',
+      default_payment_method_id: 'cash',
+      default_budget_type_id: 'salary',
+      category_order_json: '["food","travel"]',
+      payment_method_order_json: '["cash","card"]',
+      budget_types_json: '[{"id":"salary","name":"Salary"}]',
+      language: 'ur'
+    }] });
+
+    await database.preferences.put({
+      id: 'app',
+      syncId: '88000000-0000-4000-8000-000000000001',
+      currency: 'PKR',
+      lightMode: false,
+      theme: 'dark',
+      defaultCategoryId: 'food',
+      defaultPaymentMethodId: 'cash',
+      defaultBudgetTypeId: 'salary',
+      categoryOrder: ['food', 'travel'],
+      paymentMethodOrder: ['cash', 'card'],
+      budgetTypes: [{ id: 'salary', name: 'Salary' }],
+      language: 'ur'
+    });
+
+    const write = nativeDatabase.run.mock.calls.find(([sql]) => sql.includes('INSERT INTO preferences'));
+    expect(write[0]).toContain('category_order_json');
+    expect(write[0]).toContain('language');
+    expect(write[1]).toContain('["food","travel"]');
+    expect(write[1]).toContain('ur');
+
+    const restored = await database.preferences.get('app');
+    expect(restored).toMatchObject({
+      theme: 'dark',
+      defaultCategoryId: 'food',
+      defaultPaymentMethodId: 'cash',
+      defaultBudgetTypeId: 'salary',
+      categoryOrder: ['food', 'travel'],
+      paymentMethodOrder: ['cash', 'card'],
+      budgetTypes: [{ id: 'salary', name: 'Salary' }],
+      language: 'ur'
+    });
+  });
 });

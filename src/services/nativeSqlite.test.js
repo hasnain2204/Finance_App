@@ -7,9 +7,9 @@ import {
 
 describe('native SQLite foundation', () => {
   it('declares a versioned schema for the six existing data collections', () => {
-    expect(NATIVE_SQLITE_SCHEMA_VERSION).toBe(2);
-    expect(NATIVE_SQLITE_UPGRADES).toHaveLength(2);
-    expect(NATIVE_SQLITE_UPGRADES.map(({ toVersion }) => toVersion)).toEqual([1, NATIVE_SQLITE_SCHEMA_VERSION]);
+    expect(NATIVE_SQLITE_SCHEMA_VERSION).toBe(3);
+    expect(NATIVE_SQLITE_UPGRADES).toHaveLength(3);
+    expect(NATIVE_SQLITE_UPGRADES.map(({ toVersion }) => toVersion)).toEqual([1, 2, NATIVE_SQLITE_SCHEMA_VERSION]);
 
     const tableStatements = NATIVE_SQLITE_UPGRADES[0].statements
       .filter((statement) => statement.startsWith('CREATE TABLE'));
@@ -49,6 +49,18 @@ describe('native SQLite foundation', () => {
     expect(statements).toContain('CREATE TABLE IF NOT EXISTS sync_metadata');
     expect(statements).toContain('CREATE TABLE IF NOT EXISTS sync_entity_state');
     expect(statements).toContain('payload_json TEXT NOT NULL');
+  });
+
+  it('upgrades existing preferences to persist extended settings in schema version 3', () => {
+    const statements = NATIVE_SQLITE_UPGRADES[2].statements.join('\n');
+    expect(statements).toContain('ADD COLUMN theme TEXT');
+    expect(statements).toContain('ADD COLUMN default_category_id TEXT');
+    expect(statements).toContain('ADD COLUMN default_payment_method_id TEXT');
+    expect(statements).toContain('ADD COLUMN default_budget_type_id TEXT');
+    expect(statements).toContain('ADD COLUMN category_order_json TEXT');
+    expect(statements).toContain('ADD COLUMN payment_method_order_json TEXT');
+    expect(statements).toContain('ADD COLUMN budget_types_json TEXT');
+    expect(statements).toContain('ADD COLUMN language TEXT');
   });
 
   it('does not open the native database from the web platform', async () => {
