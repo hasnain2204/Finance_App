@@ -17,6 +17,7 @@ export default function CloudAccountPanel({ onBack, onDataChanged, auth, sync, o
   const [mode, setMode] = useState('sign-in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [formError, setFormError] = useState('');
 
   const refreshFinanceData = async () => {
     if (onDataChanged) await onDataChanged();
@@ -34,6 +35,15 @@ export default function CloudAccountPanel({ onBack, onDataChanged, auth, sync, o
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (!email.trim()) {
+      setFormError('Enter an email address.');
+      return;
+    }
+    if (!password) {
+      setFormError('Enter your email and password.');
+      return;
+    }
+    setFormError('');
     const res = mode === 'sign-up'
       ? await auth.signUp(email, password)
       : await auth.signIn(email, password);
@@ -208,7 +218,7 @@ export default function CloudAccountPanel({ onBack, onDataChanged, auth, sync, o
             ))}
           </>
         ) : (
-          <form className="cloud-auth-card cloud-auth-form" onSubmit={handleSubmit}>
+          <form className="cloud-auth-card cloud-auth-form" onSubmit={handleSubmit} noValidate>
             <p className="eyebrow">{t(mode === 'sign-up' ? 'Create account' : 'Welcome back')}</p>
             <h2>{t(mode === 'sign-up' ? 'Sign up with email' : 'Sign in with email')}</h2>
             <p>{t('Gmail addresses are supported; use the email and password registered with your cloud account.')}</p>
@@ -219,7 +229,10 @@ export default function CloudAccountPanel({ onBack, onDataChanged, auth, sync, o
               type="email"
               autoComplete="email"
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setFormError('');
+              }}
               required
             />
             <label htmlFor="cloud-account-password">{t('Password')}</label>
@@ -229,9 +242,13 @@ export default function CloudAccountPanel({ onBack, onDataChanged, auth, sync, o
               type="password"
               autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'}
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                setFormError('');
+              }}
               required
             />
+            {formError ? <p className="cloud-auth-error" role="alert">{t(formError)}</p> : null}
             {auth.error ? <p className="cloud-auth-error" role="alert">{t(auth.error.message || String(auth.error))}</p> : null}
             {auth.actionError ? <p className="cloud-auth-error" role="alert">{t(auth.actionError)}</p> : null}
             {auth.message ? <p className="cloud-auth-message" role="status">{t(auth.message)}</p> : null}

@@ -23,7 +23,7 @@ export function AddTransactionScreen({
       />
 
       <section className="add-transaction-content">
-        <form className="transaction-form" onSubmit={onSubmit}>
+        <form className="transaction-form" onSubmit={onSubmit} noValidate>
           <div className="form-inline-row">
             <label htmlFor="transaction-amount" className="form-inline-label">
               {t('Amount')} <span className="required-star" aria-hidden="true">*</span>

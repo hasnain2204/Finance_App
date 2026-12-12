@@ -41,7 +41,7 @@ export function AddBudgetScreen({
       />
 
       <section className="add-transaction-content">
-        <form ref={budgetFormRef} className="budget-form transaction-form" onSubmit={onSave}>
+        <form ref={budgetFormRef} className="budget-form transaction-form" onSubmit={onSave} noValidate>
           <div className="form-inline-row">
             <label htmlFor="budget-amount" className="form-inline-label">
               {t('Amount')} <span className="required-star" aria-hidden="true">*</span>

@@ -91,13 +91,40 @@ describe('AnalyticsScreen', () => {
     expect(container.querySelectorAll('.weekly-day-hit')).toHaveLength(7);
     fireEvent.click(screen.getByRole('radio', { name: '6 months' }));
     expect(container.querySelectorAll('.weekly-day-hit').length).toBeGreaterThan(7);
-    fireEvent.click(screen.getByRole('radio', { name: 'All Time' }));
-    expect(screen.getByRole('radio', { name: 'All Time' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('radio', { name: 'All' }));
+    expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true');
     expect(screen.queryByText('Selected day')).toBeNull();
     expect(container.querySelector('.weekly-readout-date strong')).toBeTruthy();
     expect(container.querySelectorAll('.weekly-readout-pill small')).toHaveLength(0);
     expect(container.querySelector('.weekly-chart-legend').textContent).toContain('Available');
     expect(container.querySelector('.weekly-chart-legend').textContent).toContain('Expense');
+  });
+
+  it('filters analytics by a selected custom date range', () => {
+    const today = getLocalDateString();
+    const lastMonth = getLocalDateString(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1));
+    render(
+      <AnalyticsScreen
+        transactions={[
+          { id: 1, type: 'expense', title: 'Current month', amount: 500, date: today },
+          { id: 2, type: 'expense', title: 'Previous month', amount: 900, date: `${lastMonth.slice(0, 7)}-01` }
+        ]}
+        totalBudgetPaisa={toPaisa(2000)}
+        monthlyBudget={2000}
+        monthlyExpense={0}
+        monthlyExpenseTrend={[]}
+        monthlyBudgetTrend={[]}
+        categoryMap={{}}
+        paymentMap={{}}
+        onOpenTransaction={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Custom' }));
+
+    expect(screen.getByLabelText('Start date')).toBeTruthy();
+    expect(screen.getByLabelText('End date')).toBeTruthy();
+    expect(screen.getByText('1 transactions recorded')).toBeTruthy();
   });
 
   it('removes redundant Pace & Projections, Category Drill-Down, and Behavioral Insights labels', () => {

@@ -65,6 +65,40 @@ describe('NotesScreen', () => {
     await waitFor(() => expect(screen.getByRole('toolbar', { name: 'Note formatting' })).toBeTruthy(), { timeout: 5000 });
   });
 
+  it('reorders notes by drag and drop and saves their new order', async () => {
+    const repository = createRepository([
+      {
+        id: 'newer-note',
+        title: 'Newer note',
+        body: '',
+        pinned: false,
+        archived: false,
+        updatedAt: '2026-11-22T00:00:00.000Z'
+      },
+      {
+        id: 'older-note',
+        title: 'Older note',
+        body: '',
+        pinned: false,
+        archived: false,
+        updatedAt: '2026-11-21T00:00:00.000Z'
+      }
+    ]);
+    render(<NotesScreen onBack={vi.fn()} repository={repository} />);
+
+    const notesRegion = await screen.findByRole('region', { name: 'Your notes' });
+    const [newerCard, olderCard] = notesRegion.querySelectorAll('.note-card');
+    fireEvent.dragStart(olderCard);
+    fireEvent.dragOver(newerCard);
+    fireEvent.drop(newerCard);
+
+    expect(notesRegion.querySelector('.note-card button.note-card-open').getAttribute('aria-label')).toBe('Open Older note');
+    expect(repository.save).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'older-note',
+      sortOrder: 0
+    }));
+  });
+
   it('rejects unsupported attachment types with a visible error', async () => {
     const repository = createRepository([{
       id: 'note-attachment',

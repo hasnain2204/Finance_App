@@ -1201,7 +1201,7 @@ input[type="radio"] {
 
 .analytics-donut small {
   color: var(--color-text-muted);
-  font-size: 0.7rem;
+  font-size: clamp(0.7rem, 3vw, 0.82rem);
 }
 
 .analytics-donut strong {
@@ -1633,8 +1633,9 @@ input[type="radio"] {
 }
 
 .notes-view-switch {
-  display: flex;
-  width: fit-content;
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   margin-bottom: 16px;
   padding: 4px;
@@ -1643,14 +1644,17 @@ input[type="radio"] {
 }
 
 .notes-view-switch button {
+  width: 100%;
+  min-width: 0;
   min-height: 36px;
-  padding: 0 16px;
+  padding: 0 4px;
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
   color: var(--color-text-muted);
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   font-weight: 650;
+  white-space: nowrap;
 }
 
 .notes-view-switch button.active {
@@ -1680,6 +1684,15 @@ input[type="radio"] {
   text-align: left;
   box-shadow: var(--shadow-card);
   transition: border-color var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+
+.note-card[draggable="true"] {
+  cursor: grab;
+}
+
+.note-card.is-dragging {
+  opacity: 0.55;
+  cursor: grabbing;
 }
 
 .note-card-open {
@@ -1759,8 +1772,13 @@ input[type="radio"] {
 }
 
 .notes-tag-filter {
-  width: fit-content;
-  margin: -4px 0 12px;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
 }
 
 .notes-filter-row {
@@ -1792,6 +1810,8 @@ input[type="radio"] {
 
 .notes-tag-filter select {
   width: auto;
+  min-width: 0;
+  max-width: 132px;
   min-height: 36px;
   padding: 0 28px 0 8px;
   border: 0;
@@ -2952,7 +2972,6 @@ html.dark .notes-topbar-button,
   gap: 18px;
 }
 
-.add-transaction-content,
 .detail-content {
   width: 90%;
   max-width: 560px;
@@ -2960,14 +2979,21 @@ html.dark .notes-topbar-button,
   align-content: start;
 }
 
+.add-transaction-content {
+  width: 100%;
+  max-width: none;
+  margin: 6px 0 0;
+  align-content: start;
+}
+
 .transaction-form {
   display: grid;
   gap: 16px;
-  padding: 22px 18px;
-  border: 1px solid var(--color-outline);
-  border-radius: var(--radius-medium);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .form-inline-row {
@@ -5089,7 +5115,7 @@ button.more-row {
   }
 
   .transaction-form {
-    padding: 18px;
+    padding: 0;
   }
 
   .detail-card {
@@ -5118,6 +5144,10 @@ button.more-row {
 }
 
 @media (max-width: 719px) {
+  .notes-shell {
+    width: 90%;
+  }
+
   .home-recent-card {
     width: calc(100% + 40px);
     margin-right: -20px;
@@ -5177,12 +5207,43 @@ button.more-row {
 
 /* --- V2 Analytics & Home Velocity Styling --- */
 .home-velocity-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: grid;
   gap: 6px;
   padding: 12px 14px;
   border-radius: var(--radius-small);
   background: rgb(255 255 255 / 12%);
   border: 1px solid rgb(255 255 255 / 18%);
+}
+
+.home-velocity-card::before {
+  position: absolute;
+  z-index: 0;
+  bottom: -92%;
+  left: -25%;
+  width: 150%;
+  height: 110%;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 5%);
+  content: '';
+  pointer-events: none;
+  animation: home-water-wave 10s ease-in-out infinite alternate;
+}
+
+.home-velocity-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes home-water-wave {
+  from {
+    transform: translate3d(-4%, 0, 0) rotate(-2deg);
+  }
+  to {
+    transform: translate3d(4%, 0, 0) rotate(2deg);
+  }
 }
 
 .home-velocity-row {
@@ -5300,24 +5361,48 @@ button.more-row {
   min-height: 44px;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 3px;
   padding: 8px 2px;
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
   color: var(--color-text-muted);
-  font-size: 0.82rem;
+  font-size: 0.7rem;
   text-align: center;
 }
 
 .analytics-range-selector .range-pill::before {
-  width: 12px;
-  height: 12px;
-  flex: 0 0 12px;
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
   border: 1px solid currentColor;
   border-radius: 50%;
   content: '';
+}
+
+.analytics-custom-date-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.analytics-custom-date-field {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.analytics-custom-date-field > label {
+  color: var(--color-text-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.analytics-custom-date-field .themed-select-trigger {
+  width: 100%;
+  min-width: 0;
 }
 
 .analytics-range-selector .range-pill.active {

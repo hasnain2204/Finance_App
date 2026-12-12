@@ -212,6 +212,8 @@ export function HomeScreen({
           showReadoutMetrics={false}
           showMetricLabels={false}
           showLegendLabels
+          balanceLegendLabel="Balance"
+          balanceNotSetLabel="Balance not set"
         />
       </Panel>
 

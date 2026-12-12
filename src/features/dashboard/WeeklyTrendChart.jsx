@@ -32,7 +32,9 @@ export function WeeklyTrendChart({
   showSelectedDateLabel = true,
   showReadoutMetrics = true,
   showMetricLabels = true,
-  showLegendLabels = true
+  showLegendLabels = true,
+  balanceLegendLabel = 'Available',
+  balanceNotSetLabel = 'Available not set'
 }) {
   const { t } = useI18n();
   const uid = useId().replace(/:/g, '');
@@ -224,7 +226,6 @@ export function WeeklyTrendChart({
             index > 0 ? weeklySpending[index - 1].isoDate : null
           );
           const isSelected = index === safeIndex;
-          const isLatest = index === weeklySpending.length - 1;
           const hitWidth = Math.max(1, Math.min(26, stepWidth * 0.9));
           const badgeHeight = 18;
           const badgeWidth = (label) => Math.max(30, label.length * 6 + 12);
@@ -279,7 +280,7 @@ export function WeeklyTrendChart({
                   r={isSelected ? 4.8 : 3.4}
                 />
               ) : null}
-              {isLatest ? (
+              {isSelected ? (
                 <>
                   <g className="weekly-chart-value-badge expense-value-badge" aria-hidden="true">
                     <rect
@@ -329,9 +330,9 @@ export function WeeklyTrendChart({
       </svg>
 
       <div className="weekly-chart-legend" aria-label={t('Chart legend')}>
-        <span aria-label={hasBalance ? t('Available') : t('Available not set')}>
+        <span aria-label={hasBalance ? t(balanceLegendLabel) : t(balanceNotSetLabel)}>
           <i className="weekly-legend-dot budget-dot" />
-          {showLegendLabels ? (hasBalance ? t('Available') : t('Available not set')) : null}
+          {showLegendLabels ? (hasBalance ? t(balanceLegendLabel) : t(balanceNotSetLabel)) : null}
         </span>
         <span aria-label={t('Expense')}>
           <i className="weekly-legend-dot expense-dot" />

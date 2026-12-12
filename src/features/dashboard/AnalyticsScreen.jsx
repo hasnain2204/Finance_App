@@ -27,7 +27,7 @@ import {
   getGlobalCurrency,
   getLocalDateString
 } from '../../lib/finance';
-import { CategoryIcon, EmptyState, Panel, PanelHeader } from '../../components/ui';
+import { CategoryIcon, EmptyState, Panel, PanelHeader, ThemedDatePicker } from '../../components/ui';
 import { WeeklyTrendChart } from './WeeklyTrendChart';
 import { translateSystemName, useI18n } from '../../i18n';
 
@@ -61,12 +61,32 @@ export function AnalyticsScreen({
   const currentMonth = useMemo(() => getLocalDateString(currentDate).slice(0, 7), [currentDate]);
   const previousMonthDate = useMemo(() => new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1), [currentDate]);
   const previousMonth = useMemo(() => getLocalDateString(previousMonthDate).slice(0, 7), [previousMonthDate]);
+  const [customDateRange, setCustomDateRange] = useState(() => {
+    const today = getLocalDateString();
+    return { start: `${today.slice(0, 7)}-01`, end: today };
+  });
+  const parseLocalDate = (value) => {
+    const [year, month, day] = String(value).split('-').map(Number);
+    return year && month && day ? new Date(year, month - 1, day) : new Date(currentDate);
+  };
+  const customStartDate = useMemo(
+    () => parseLocalDate(customDateRange.start),
+    [customDateRange.start, currentDate]
+  );
+  const customEndDate = useMemo(
+    () => parseLocalDate(customDateRange.end),
+    [customDateRange.end, currentDate]
+  );
 
   const trendDays = useMemo(() => {
-    const endDate = new Date(currentDate);
+    const endDate = timeRange === 'custom'
+      ? customEndDate
+      : new Date(currentDate);
     let startDate = new Date(endDate);
 
-    if (timeRange === 'week') {
+    if (timeRange === 'custom') {
+      startDate = customStartDate;
+    } else if (timeRange === 'week') {
       startDate.setDate(startDate.getDate() - 6);
     } else if (timeRange === 'this-month' || timeRange === '6-months') {
       const monthsBack = timeRange === 'this-month' ? 1 : 6;
@@ -92,14 +112,21 @@ export function AnalyticsScreen({
       budgetHistory,
       budgets,
       endDate,
-      dayCount
+      dayCount: Math.max(1, dayCount)
     });
-  }, [timeRange, currentDate, transactions, budgetHistory, budgets]);
+  }, [timeRange, currentDate, customStartDate, customEndDate, transactions, budgetHistory, budgets]);
 
   // 1. Time Range Filtering
   const filteredTransactions = useMemo(() => {
+    if (timeRange === 'custom') {
+      return transactions
+        .filter((transaction) => (
+          transaction.date >= customDateRange.start && transaction.date <= customDateRange.end
+        ))
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    }
     return filterTransactionsByRange(transactions, timeRange, currentDate);
-  }, [transactions, timeRange, currentDate]);
+  }, [transactions, timeRange, currentDate, customDateRange]);
 
   const totalSpentInRange = useMemo(() => {
     return filteredTransactions
@@ -162,10 +189,24 @@ export function AnalyticsScreen({
   }, [monthlyExpense, overallBudget, velocity]);
 
   // Dynamic Trend & Multi-Period Calculations
-  const trendMonthsCount = timeRange === 'all-time' ? 12 : 6;
+  const customRangeMonthsCount = Math.max(
+    1,
+    (customEndDate.getFullYear() - customStartDate.getFullYear()) * 12 +
+      customEndDate.getMonth() - customStartDate.getMonth() + 1
+  );
+  const trendMonthsCount = timeRange === 'all-time'
+    ? 12
+    : timeRange === 'custom'
+      ? Math.min(12, customRangeMonthsCount)
+      : 6;
+  const trendEndDate = timeRange === 'custom' ? customEndDate : currentDate;
   const dynamicMonthlyTrend = useMemo(() => {
-    return buildMonthlyExpenseTrend(transactions, trendMonthsCount, currentDate);
-  }, [transactions, trendMonthsCount, currentDate]);
+    return buildMonthlyExpenseTrend(
+      timeRange === 'custom' ? filteredTransactions : transactions,
+      trendMonthsCount,
+      trendEndDate
+    );
+  }, [timeRange, transactions, filteredTransactions, trendMonthsCount, trendEndDate]);
 
   const spendingHistoryTotal = dynamicMonthlyTrend.reduce((total, month) => total + month.amount, 0);
   const activeHighestTrend = Math.max(1, ...dynamicMonthlyTrend.map((m) => m.amount));
@@ -173,9 +214,10 @@ export function AnalyticsScreen({
   const periodMonthsCount = useMemo(() => {
     if (timeRange === 'week' || timeRange === 'this-month' || timeRange === 'last-month') return 1;
     if (timeRange === '6-months') return 6;
+    if (timeRange === 'custom') return customRangeMonthsCount;
     const monthsSet = new Set(filteredTransactions.map((tx) => (tx.date || '').slice(0, 7)));
     return Math.max(1, monthsSet.size);
-  }, [timeRange, filteredTransactions]);
+  }, [timeRange, filteredTransactions, customRangeMonthsCount]);
 
   const monthlyAverageSpent = totalSpentInRange / periodMonthsCount;
   const weeklyBudget = overallBudget > 0 ? overallBudget / 4.3 : 0;
@@ -257,7 +299,8 @@ export function AnalyticsScreen({
     { key: 'week', label: 'W', name: t('1 week'), ariaLabel: '1 week' },
     { key: 'this-month', label: 'M', name: t('1 month'), ariaLabel: '1 month' },
     { key: '6-months', label: '6M', name: t('6 months'), ariaLabel: '6 months' },
-    { key: 'all-time', label: 'All Time', name: t('All Time'), ariaLabel: 'All Time' }
+    { key: 'all-time', label: t('All'), name: t('All'), ariaLabel: t('All') },
+    { key: 'custom', label: t('Custom'), name: t('Custom date range'), ariaLabel: t('Custom') }
   ];
 
   const chartWidth = 360;
@@ -307,6 +350,46 @@ export function AnalyticsScreen({
           </button>
         ))}
       </section>
+      {timeRange === 'custom' ? (
+        <div className="analytics-custom-date-range" role="group" aria-label={t('Custom date range')}>
+          <div className="analytics-custom-date-field">
+            <label htmlFor="analytics-custom-start">{t('Start date')}</label>
+            <ThemedDatePicker
+              id="analytics-custom-start"
+              name="customStartDate"
+              label="Start date"
+              value={customDateRange.start}
+              dateFormat={dateFormat}
+              onChange={(event) => {
+                const start = event.target.value;
+                setCustomDateRange((range) => ({
+                  start,
+                  end: start > range.end ? start : range.end
+                }));
+                setSelectedCategoryId(null);
+              }}
+            />
+          </div>
+          <div className="analytics-custom-date-field">
+            <label htmlFor="analytics-custom-end">{t('End date')}</label>
+            <ThemedDatePicker
+              id="analytics-custom-end"
+              name="customEndDate"
+              label="End date"
+              value={customDateRange.end}
+              dateFormat={dateFormat}
+              onChange={(event) => {
+                const end = event.target.value;
+                setCustomDateRange((range) => ({
+                  start: end < range.start ? end : range.start,
+                  end
+                }));
+                setSelectedCategoryId(null);
+              }}
+            />
+          </div>
+        </div>
+      ) : null}
 
       {/* Executive Health & Financial Velocity */}
       <Panel className="analytics-overview">
@@ -761,9 +844,15 @@ export function AnalyticsScreen({
                 ? t('Last Month’s Budget')
                 : timeRange === 'all-time'
                   ? t('Overall Budget')
-                  : t('6-Month Budget')}
+                  : timeRange === 'custom'
+                    ? t('Custom Period Budget')
+                    : t('6-Month Budget')}
           </h2>
-          <span className="range-indicator">{timeRangeOptions.find((o) => o.key === timeRange)?.name}</span>
+          <span className="range-indicator">
+            {timeRange === 'custom'
+              ? `${formatDate(customDateRange.start, dateFormat)} – ${formatDate(customDateRange.end, dateFormat)}`
+              : timeRangeOptions.find((o) => o.key === timeRange)?.name}
+          </span>
         </PanelHeader>
         {overallBudget > 0 ? (
           <section className="budget-overall-summary">

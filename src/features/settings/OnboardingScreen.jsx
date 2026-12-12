@@ -17,9 +17,15 @@ export function OnboardingScreen({
   const [passwordMode, setPasswordMode] = useState('sign-up');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [formError, setFormError] = useState('');
 
   const handleSendVerificationLink = async (event) => {
     event.preventDefault();
+    if (!email.trim()) {
+      setFormError('Enter an email address.');
+      return;
+    }
+    setFormError('');
     if (!auth?.isConfigured) return;
     const res = await auth.sendEmailVerificationLink(email);
     const connectedUserId = res?.data?.user?.id || res?.data?.session?.user?.id;
@@ -30,6 +36,15 @@ export function OnboardingScreen({
 
   const handlePasswordAuth = async (event) => {
     event.preventDefault();
+    if (!email.trim() || !password) {
+      setFormError('Enter your email and password.');
+      return;
+    }
+    if (password.length < 6) {
+      setFormError('Password must be at least 6 characters.');
+      return;
+    }
+    setFormError('');
     if (!auth?.isConfigured) return;
     const res = passwordMode === 'sign-up'
       ? await auth.signUp(email, password)
@@ -97,7 +112,7 @@ export function OnboardingScreen({
                 </div>
 
                 {authTab === 'verify' ? (
-                  <form className="onboarding-email-form" onSubmit={handleSendVerificationLink}>
+                  <form className="onboarding-email-form" onSubmit={handleSendVerificationLink} noValidate>
                     <input
                       id="onboarding-email"
                       name="email"
@@ -106,7 +121,10 @@ export function OnboardingScreen({
                       aria-label={t('Email address')}
                       placeholder="you@gmail.com"
                       value={email}
-                      onChange={(event) => setEmail(event.target.value)}
+                      onChange={(event) => {
+                        setEmail(event.target.value);
+                        setFormError('');
+                      }}
                       required
                     />
                     <button
@@ -122,7 +140,7 @@ export function OnboardingScreen({
                     </button>
                   </form>
                 ) : (
-                  <form className="onboarding-email-form" onSubmit={handlePasswordAuth}>
+                  <form className="onboarding-email-form" onSubmit={handlePasswordAuth} noValidate>
                     <input
                       id="onboarding-email"
                       name="email"
@@ -131,7 +149,10 @@ export function OnboardingScreen({
                       aria-label={t('Email address')}
                       placeholder="you@gmail.com"
                       value={email}
-                      onChange={(event) => setEmail(event.target.value)}
+                      onChange={(event) => {
+                        setEmail(event.target.value);
+                        setFormError('');
+                      }}
                       required
                     />
                     <input
@@ -143,7 +164,10 @@ export function OnboardingScreen({
                       aria-label={t('Password')}
                       placeholder={t('Password')}
                       value={password}
-                      onChange={(event) => setPassword(event.target.value)}
+                      onChange={(event) => {
+                        setPassword(event.target.value);
+                        setFormError('');
+                      }}
                       required
                     />
                     <button
@@ -166,6 +190,7 @@ export function OnboardingScreen({
                   </form>
                 )}
 
+                {formError ? <p className="cloud-auth-error" role="alert">{t(formError)}</p> : null}
                 {auth?.actionError ? <p className="cloud-auth-error" role="alert">{t(auth.actionError)}</p> : null}
                 {auth?.message ? <p className="cloud-auth-message" role="status">{t(auth.message)}</p> : null}
               </div>

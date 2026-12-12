@@ -47,7 +47,7 @@ describe('WeeklyTrendChart', () => {
     expect(screen.queryByText('Budget')).toBeNull();
   });
 
-  it('shows latest compact point values without currency in place of the chart readout', () => {
+  it('shows the selected compact point values without currency in place of the chart readout', () => {
     const { container } = render(
       <WeeklyTrendChart
         weeklySpending={[
@@ -65,6 +65,18 @@ describe('WeeklyTrendChart', () => {
     expect(container.querySelector('.available-value-badge text').textContent).toBe('3.5k');
     expect(container.querySelector('.weekly-chart-legend').textContent).toContain('Available');
     expect(container.querySelector('.weekly-chart-legend').textContent).toContain('Expense');
+  });
+
+  it('supports the Balance label used by the home weekly chart', () => {
+    render(
+      <WeeklyTrendChart
+        weeklySpending={[{ isoDate: '2026-12-06', expenses: 0, remainingBalance: 100 }]}
+        balanceLegendLabel="Balance"
+        balanceNotSetLabel="Balance not set"
+      />
+    );
+
+    expect(screen.getByLabelText('Chart legend').textContent).toContain('Balance');
   });
 
   it('renders Y-axis scale ticks, gradient area fill, and updates interactive day readout on tap', async () => {
@@ -92,6 +104,8 @@ describe('WeeklyTrendChart', () => {
     fireEvent.click(dayTrigger);
     expect(dayReadout.textContent).toContain('01 Dec 2026');
     expect(dayReadout.textContent).toContain('30,000');
+    expect(container.querySelector('.expense-value-badge text').textContent).toBe('30k');
+    expect(container.querySelector('.available-value-badge text').textContent).toBe('9k');
   });
 
   it('scales expenses independently from a much larger available balance', () => {

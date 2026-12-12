@@ -27,6 +27,20 @@ function formatUpdatedAt(value, locale = getLocale()) {
   return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }
 
+function compareNotes(a, b) {
+  const pinnedOrder = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+  if (pinnedOrder) return pinnedOrder;
+
+  const aOrder = Number.isFinite(a.sortOrder) ? a.sortOrder : null;
+  const bOrder = Number.isFinite(b.sortOrder) ? b.sortOrder : null;
+  if (aOrder !== null || bOrder !== null) {
+    if (aOrder === null) return 1;
+    if (bOrder === null) return -1;
+    if (aOrder !== bOrder) return aOrder - bOrder;
+  }
+  return String(b.updatedAt).localeCompare(String(a.updatedAt));
+}
+
 const builtInTemplates = [
   {
     id: 'template-meeting-notes',
@@ -79,6 +93,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
   const [showSketch, setShowSketch] = useState(false);
   const [showDownloadOptions, setShowDownloadOptions] = useState(false);
   const [colorNoteId, setColorNoteId] = useState(null);
+  const [draggedNoteId, setDraggedNoteId] = useState(null);
   const [newLabel, setNewLabel] = useState('');
   const [newLabelColor, setNewLabelColor] = useState('green');
   const attachmentInputRef = useRef(null);
@@ -119,8 +134,7 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
     .filter((note) => !dateFilter || new Date(note.updatedAt).getTime() >= Date.now() - Number(dateFilter) * 24 * 60 * 60 * 1000)
     .filter((note) => !attachmentFilter || (note.attachments || []).some((attachment) => attachment.type.startsWith(attachmentFilter)))
     .filter((note) => `${note.title} ${note.body}`.toLowerCase().includes(search.trim().toLowerCase()))
-    .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
-      String(b.updatedAt).localeCompare(String(a.updatedAt))), [
+    .sort(compareNotes), [
       notes, trash, search, showArchived, showTrash, tagFilter, folderFilter, colorFilter, dateFilter, attachmentFilter
     ]);
 
@@ -153,6 +167,9 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
       emoji: '',
       pinned: false,
       archived: false,
+      sortOrder: notesRef.current.reduce((lowest, item) => (
+        Number.isFinite(item.sortOrder) ? Math.min(lowest, item.sortOrder) : lowest
+      ), 0) - 1,
       createdAt: now,
       updatedAt: now
     };
@@ -300,6 +317,36 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
   const changeNoteColor = (note, color) => {
     const updatedNote = { ...note, color, updatedAt: new Date().toISOString() };
     if (persistNote(updatedNote)) setColorNoteId(null);
+  };
+
+  const handleNoteDrop = (event, targetId) => {
+    event.preventDefault();
+    const sourceId = draggedNoteId || event.dataTransfer?.getData('text/plain');
+    setDraggedNoteId(null);
+    if (!sourceId || sourceId === targetId || showTrash) return;
+
+    const orderedNotes = notesRef.current
+      .filter((note) => !note.deletedAt && Boolean(note.archived) === showArchived)
+      .sort(compareNotes);
+    const sourceIndex = orderedNotes.findIndex((note) => note.id === sourceId);
+    const targetIndex = orderedNotes.findIndex((note) => note.id === targetId);
+    if (sourceIndex < 0 || targetIndex < 0) return;
+
+    const [movedNote] = orderedNotes.splice(sourceIndex, 1);
+    orderedNotes.splice(targetIndex, 0, movedNote);
+    const sortOrderById = new Map(orderedNotes.map((note, index) => [note.id, index]));
+    const reorderedNotes = notesRef.current.map((note) => (
+      sortOrderById.has(note.id) ? { ...note, sortOrder: sortOrderById.get(note.id) } : note
+    ));
+
+    try {
+      orderedNotes.forEach((note, index) => repository.save({ ...note, sortOrder: index }));
+      notesRef.current = reorderedNotes;
+      setNotes(reorderedNotes);
+      setError('');
+    } catch (reorderError) {
+      setError(t(reorderError?.message || 'The note order could not be saved.'));
+    }
   };
 
   const removeAttachment = (id) => {
@@ -700,36 +747,36 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
           {layout === 'grid' ? <ListIcon size={17} /> : <LayoutGrid size={17} />}
         </button>
       </div>
-      <label className="notes-tag-filter">
-        <Tag size={15} aria-hidden="true" />
-        <select value={tagFilter} onChange={(event) => setTagFilter(event.target.value)} aria-label={t('Filter by tag')}>
-          <option value="">{t('All tags')}</option>
-          {allTags.map((tag) => <option key={tag} value={tag}>#{tag}</option>)}
-        </select>
-      </label>
-      <label className="notes-tag-filter">
-        <select value={folderFilter} onChange={(event) => setFolderFilter(event.target.value)} aria-label={t('Filter by notebook')}>
-          <option value="">{t('All notebooks')}</option>
-          {allFolders.map((folder) => <option key={folder} value={folder}>{folder}</option>)}
-        </select>
-      </label>
       <div className="notes-filter-row" role="group" aria-label={t('Additional note filters')}>
-      <select value={colorFilter} onChange={(event) => setColorFilter(event.target.value)} aria-label={t('Filter by color')}>
-        <option value="">{t('All colors')}</option>
-        {['green', 'blue', 'yellow', 'pink', 'purple'].map((color) => <option value={color} key={color}>{t(color)}</option>)}
-      </select>
-      <select value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} aria-label={t('Filter by date')}>
-        <option value="">{t('Any date')}</option>
-        <option value="7">{t('Last 7 days')}</option>
-        <option value="30">{t('Last 30 days')}</option>
-        <option value="365">{t('Last year')}</option>
-      </select>
-      <select value={attachmentFilter} onChange={(event) => setAttachmentFilter(event.target.value)} aria-label={t('Filter by attachment')}>
-        <option value="">{t('Any attachment')}</option>
-        <option value="image/">{t('Images')}</option>
-        <option value="audio/">{t('Audio')}</option>
-        <option value="application/pdf">{t('PDF files')}</option>
-      </select>
+        <label className="notes-tag-filter">
+          <Tag size={15} aria-hidden="true" />
+          <select value={tagFilter} onChange={(event) => setTagFilter(event.target.value)} aria-label={t('Filter by tag')}>
+            <option value="">{t('All tags')}</option>
+            {allTags.map((tag) => <option key={tag} value={tag}>#{tag}</option>)}
+          </select>
+        </label>
+        <label className="notes-tag-filter">
+          <select value={folderFilter} onChange={(event) => setFolderFilter(event.target.value)} aria-label={t('Filter by notebook')}>
+            <option value="">{t('All notebooks')}</option>
+            {allFolders.map((folder) => <option key={folder} value={folder}>{folder}</option>)}
+          </select>
+        </label>
+        <select value={colorFilter} onChange={(event) => setColorFilter(event.target.value)} aria-label={t('Filter by color')}>
+          <option value="">{t('All colors')}</option>
+          {['green', 'blue', 'yellow', 'pink', 'purple'].map((color) => <option value={color} key={color}>{t(color)}</option>)}
+        </select>
+        <select value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} aria-label={t('Filter by date')}>
+          <option value="">{t('Any date')}</option>
+          <option value="7">{t('Last 7 days')}</option>
+          <option value="30">{t('Last 30 days')}</option>
+          <option value="365">{t('Last year')}</option>
+        </select>
+        <select value={attachmentFilter} onChange={(event) => setAttachmentFilter(event.target.value)} aria-label={t('Filter by attachment')}>
+          <option value="">{t('Any attachment')}</option>
+          <option value="image/">{t('Images')}</option>
+          <option value="audio/">{t('Audio')}</option>
+          <option value="application/pdf">{t('PDF files')}</option>
+        </select>
       </div>
 
       {error ? <p className="notes-error" role="alert">{t(error)}</p> : null}
@@ -738,7 +785,22 @@ export function NotesScreen({ onBack, repository = notesRepository }) {
       ) : visibleNotes.length ? (
       <section className={`notes-grid ${layout === 'list' ? 'notes-list-layout' : ''}`} aria-label={t(showTrash ? 'Trash' : showArchived ? 'Archived notes' : 'Your notes')}>
           {visibleNotes.map((note) => (
-            <article className={`note-card note-color-${note.color || 'default'}`} key={note.id}>
+            <article
+              className={`note-card note-color-${note.color || 'default'} ${draggedNoteId === note.id ? 'is-dragging' : ''}`}
+              key={note.id}
+              aria-label={t('Drag to reorder {name}', { name: note.title || t('Untitled note') })}
+              draggable={!showTrash}
+              onDragStart={(event) => {
+                setDraggedNoteId(note.id);
+                event.dataTransfer?.setData('text/plain', note.id);
+                if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+              }}
+              onDragOver={(event) => {
+                if (!showTrash && draggedNoteId) event.preventDefault();
+              }}
+              onDrop={(event) => handleNoteDrop(event, note.id)}
+              onDragEnd={() => setDraggedNoteId(null)}
+            >
               <button
                 type="button"
                 className="note-card-open"
