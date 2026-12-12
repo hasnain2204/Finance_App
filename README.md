@@ -12,7 +12,7 @@
     <a href="https://finance-app.mhasnainmaqsood.workers.dev/">
       <img src="https://img.shields.io/badge/Live_Demo-Cloudflare_Workers-17634f?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Live Demo on Cloudflare Workers" />
     </a>
-    <img src="https://img.shields.io/badge/Version-2.0.0-0d493b?style=for-the-badge" alt="Version 2.0.0" />
+    <img src="https://img.shields.io/badge/Version-2.1.0-0d493b?style=for-the-badge" alt="Version 2.1.0" />
     <img src="https://img.shields.io/badge/Tests-155%2F155_Passing-15803d?style=for-the-badge&logo=vitest&logoColor=white" alt="155/155 Vitest Tests Passing" />
     <img src="https://img.shields.io/badge/React-19.3-115e59?style=for-the-badge&logo=react&logoColor=white" alt="React 19" />
     <img src="https://img.shields.io/badge/Supabase-Postgres_%2B_RLS-166534?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase RLS" />

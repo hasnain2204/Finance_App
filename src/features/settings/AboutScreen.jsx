@@ -22,7 +22,7 @@ export function AboutScreen({ preferences, onBack }) {
         <section className="more-group about-details" aria-label={t('App information')}>
           <div className="more-row">
             <span>{t('Version')}</span>
-            <span className="more-row-value">2.0.0</span>
+            <span className="more-row-value">2.1.0</span>
           </div>
           <div className="more-row">
             <span>{t('Active Currency')}</span>

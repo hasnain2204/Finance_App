@@ -171,37 +171,45 @@ export function PrivacySecurityScreen({ onBack, settings, onSaveSettings }) {
               {settings.pinVerifier ? t('Change PIN') : t('Set PIN')}
             </button>
           </div>
-          {biometricAvailable ? (
-            <div className="security-setting-row">
-              <div>
-                <strong>{t('Biometric unlock')}</strong>
-                <p>{t('Use your device’s fingerprint or face authentication, with PIN fallback.')}</p>
-              </div>
-              <button
-                type="button"
-                className="preferences-toggle"
-                role="switch"
-                aria-checked={settings.biometricEnabled}
-                aria-label={t('Biometric unlock')}
-                disabled={!settings.pinVerifier}
-                onClick={async () => {
-                  try {
-                    if (settings.biometricEnabled) {
-                      await onSaveSettings({ biometricEnabled: false });
-                    } else {
-                      const next = await securityRepository.enableBiometric();
-                      await onSaveSettings({ biometricEnabled: next.biometricEnabled });
-                    }
-                    setStatus({ type: 'success', message: t('Biometric unlock settings updated.') });
-                  } catch (error) {
-                    setStatus({ type: 'error', message: t(error?.message || 'Could not update biometric settings.') });
-                  }
-                }}
-              >
-                <span />
-              </button>
+          <div className="security-setting-row">
+            <div>
+              <strong>{t('Biometric unlock')}</strong>
+              <p>
+                {!settings.pinVerifier
+                  ? t('Set a PIN before enabling biometric unlock.')
+                  : biometricAvailable
+                    ? t('Use your device’s fingerprint or face authentication, with PIN fallback.')
+                    : t('Biometric unlock requires the Android app and a biometric configured on this device.')}
+              </p>
             </div>
-          ) : null}
+            <button
+              type="button"
+              className="preferences-toggle"
+              role="switch"
+              aria-checked={settings.biometricEnabled}
+              aria-label={t('Biometric unlock')}
+              disabled={busy || (!settings.pinVerifier && !settings.biometricEnabled) || (!biometricAvailable && !settings.biometricEnabled)}
+              onClick={async () => {
+                setBusy(true);
+                setStatus({ type: '', message: '' });
+                try {
+                  if (settings.biometricEnabled) {
+                    await onSaveSettings({ biometricEnabled: false });
+                  } else {
+                    const next = await securityRepository.enableBiometric();
+                    await onSaveSettings({ biometricEnabled: next.biometricEnabled });
+                  }
+                  setStatus({ type: 'success', message: t('Biometric unlock settings updated.') });
+                } catch (error) {
+                  setStatus({ type: 'error', message: t(error?.message || 'Could not update biometric settings.') });
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <span />
+            </button>
+          </div>
         </section>
 
         <p className="security-disclaimer">{t('PIN is an app access gate, not encryption. Local data is not encrypted at rest.')}</p>

@@ -91,6 +91,9 @@ export function HomeScreen({
   const budgetUsedPercent = displayedBudget && displayedBudget > 0
     ? Math.round((monthlyExpense / displayedBudget) * 100)
     : null;
+  const waveUsagePercent = budgetUsedPercent === null
+    ? 0
+    : Math.min(100, Math.max(0, budgetUsedPercent));
   const isOverBudget = Boolean(displayedBudget && displayedBudget > 0 && monthlyExpense > displayedBudget);
 
   return (
@@ -176,7 +179,14 @@ export function HomeScreen({
             </div>
           </div>
 
-          <div className="home-velocity-card" aria-label={t('Spending pace and projection')}>
+          <div
+            className="home-velocity-card"
+            style={{
+              '--budget-usage': waveUsagePercent / 100,
+              '--budget-usage-percent': `${waveUsagePercent}%`
+            }}
+            aria-label={t('Spending pace and projection')}
+          >
             <div className="home-velocity-row">
               <span className={`status-pill ${velocity.status}`}>{t(velocity.label)}</span>
             </div>

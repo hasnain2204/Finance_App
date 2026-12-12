@@ -59,6 +59,8 @@ describe('HomeScreen', () => {
     expect(container.querySelectorAll('.home-summary-metric')).toHaveLength(3);
     expect(container.querySelector('.home-budget-progress-wrap')).toBeNull();
     expect(container.querySelector('.home-usage-metric').textContent).toContain('6%');
+    expect(container.querySelector('.home-velocity-card').style.getPropertyValue('--budget-usage')).toBe('0.06');
+    expect(container.querySelector('.home-velocity-card').style.getPropertyValue('--budget-usage-percent')).toBe('6%');
     expect(container.querySelectorAll('.compact-stat-item')).toHaveLength(4);
     expect(container.querySelector('.compact-dock-add')).toBeNull();
   });

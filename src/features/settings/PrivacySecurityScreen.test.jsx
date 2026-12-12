@@ -1,9 +1,14 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrivacySecurityScreen } from './PrivacySecurityScreen';
 import { MoreScreen } from './MoreScreen';
+import { securityRepository } from '../../services/securityRepository';
 
 describe('Privacy and security settings', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   beforeEach(() => {
     window.localStorage.clear();
   });
@@ -47,6 +52,47 @@ describe('Privacy and security settings', () => {
       expect(onSaveSettings).toHaveBeenCalledWith({ notesLockEnabled: true });
       expect(onSaveSettings).toHaveBeenCalledWith({ appLockEnabled: true });
     });
+  });
+
+  it('enables supported device biometrics after re-authentication', async () => {
+    vi.spyOn(securityRepository, 'biometricAvailable').mockResolvedValue(true);
+    const enableBiometric = vi.spyOn(securityRepository, 'enableBiometric').mockResolvedValue({
+      biometricEnabled: true
+    });
+    const onSaveSettings = vi.fn();
+
+    render(
+      <PrivacySecurityScreen
+        onBack={vi.fn()}
+        settings={{ appLockEnabled: true, notesLockEnabled: false, biometricEnabled: false, pinVerifier: 'configured' }}
+        onSaveSettings={onSaveSettings}
+      />
+    );
+
+    const biometricSwitch = await screen.findByRole('switch', { name: 'Biometric unlock' });
+    expect(biometricSwitch.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(biometricSwitch);
+
+    await waitFor(() => {
+      expect(enableBiometric).toHaveBeenCalledOnce();
+      expect(onSaveSettings).toHaveBeenCalledWith({ biometricEnabled: true });
+    });
+    expect(screen.getByRole('status').textContent).toContain('Biometric unlock settings updated.');
+  });
+
+  it('explains why biometric unlock is unavailable in a browser', async () => {
+    vi.spyOn(securityRepository, 'biometricAvailable').mockResolvedValue(false);
+
+    render(
+      <PrivacySecurityScreen
+        onBack={vi.fn()}
+        settings={{ appLockEnabled: false, notesLockEnabled: false, biometricEnabled: false, pinVerifier: 'configured' }}
+        onSaveSettings={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText(/Biometric unlock requires the Android app/)).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Biometric unlock' }).disabled).toBe(true);
   });
 
   it('exposes Privacy & Security from More', () => {

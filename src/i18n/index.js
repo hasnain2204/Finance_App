@@ -518,6 +518,8 @@ const rows = [
   ['Required to turn on a lock.', 'Zum Aktivieren einer Sperre erforderlich.', 'لاک فعال کرنے کے لیے ضروری ہے۔'],
   ['Set PIN', 'PIN festlegen', 'PIN مقرر کریں'],
   ['Biometric unlock', 'Biometrisches Entsperren', 'بایومیٹرک ان لاک'],
+  ['Set a PIN before enabling biometric unlock.', 'Legen Sie vor dem Aktivieren der biometrischen Entsperrung eine PIN fest.', 'بایومیٹرک ان لاک فعال کرنے سے پہلے PIN مقرر کریں۔'],
+  ['Biometric unlock requires the Android app and a biometric configured on this device.', 'Die biometrische Entsperrung erfordert die Android-App und eine auf diesem Gerät eingerichtete Biometrie.', 'بایومیٹرک ان لاک کے لیے Android ایپ اور اس آلے پر بایومیٹرک طریقہ سیٹ اپ ہونا ضروری ہے۔'],
   ['Use your device’s fingerprint or face authentication, with PIN fallback.', 'Verwenden Sie den Fingerabdruck oder die Gesichtserkennung Ihres Geräts; ersatzweise die PIN.', 'آلے کا فنگر پرنٹ یا چہرے کی شناخت استعمال کریں؛ متبادل کے طور پر PIN دستیاب ہے۔'],
   ['Biometric unlock settings updated.', 'Einstellungen für biometrisches Entsperren aktualisiert.', 'بایومیٹرک ان لاک کی ترتیبات اپ ڈیٹ ہو گئیں۔'],
   ['PIN is an app access gate, not encryption. Local data is not encrypted at rest.', 'Die PIN ist eine Zugangssperre für die App, keine Verschlüsselung. Lokal gespeicherte Daten sind nicht verschlüsselt.', 'PIN ایپ تک رسائی کا دروازہ ہے، خفیہ کاری نہیں۔ مقامی ڈیٹا محفوظ حالت میں خفیہ نہیں ہوتا۔'],

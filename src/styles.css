@@ -5221,15 +5221,32 @@ button.more-row {
 .home-velocity-card::before {
   position: absolute;
   z-index: 0;
-  bottom: -92%;
+  top: 0;
+  bottom: 0;
   left: -25%;
   width: 150%;
-  height: 110%;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 5%);
+  border-radius: 50% 50% 0 0 / 14% 14% 0 0;
+  background: rgb(74 222 128 / 10%);
   content: '';
   pointer-events: none;
-  animation: home-water-wave 10s ease-in-out infinite alternate;
+  transform-origin: bottom;
+  will-change: transform;
+  animation: home-water-wave 14s ease-in-out infinite alternate;
+}
+
+.home-velocity-card::after {
+  position: absolute;
+  z-index: 0;
+  bottom: calc(var(--budget-usage-percent, 0%) - 0.5px);
+  left: 0;
+  width: 1px;
+  height: 1px;
+  border-radius: 50%;
+  background: rgb(74 222 128 / 10%);
+  box-shadow: 0 0 3px 1px rgb(74 222 128 / 10%);
+  content: '';
+  pointer-events: none;
+  animation: home-water-sun 18s ease-in-out infinite alternate;
 }
 
 .home-velocity-card > * {
@@ -5239,10 +5256,19 @@ button.more-row {
 
 @keyframes home-water-wave {
   from {
-    transform: translate3d(-4%, 0, 0) rotate(-2deg);
+    transform: translate3d(-1.5%, 0, 0) rotate(-1deg) scaleY(var(--budget-usage, 0));
   }
   to {
-    transform: translate3d(4%, 0, 0) rotate(2deg);
+    transform: translate3d(1.5%, 0, 0) rotate(1deg) scaleY(var(--budget-usage, 0));
+  }
+}
+
+@keyframes home-water-sun {
+  from {
+    left: 0;
+  }
+  to {
+    left: calc(100% - 1px);
   }
 }
 
@@ -6236,18 +6262,32 @@ html.dark,
 }
 
 .budget-duration-row {
+  display: grid;
+  grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
   align-items: center;
+  gap: 0;
 }
 
 .budget-duration-row .form-inline-label {
-  flex: 0 0 25%;
-  max-width: 25%;
+  max-width: none;
+  flex: initial;
 }
 
 .budget-duration-row .form-inline-control {
-  flex: 1 1 0;
-  width: auto;
+  width: 100%;
   max-width: none;
+  min-width: 0;
+  flex: initial;
+}
+
+.budget-duration-row .budget-duration-toggle-group {
+  width: fit-content;
+  justify-content: flex-start;
+}
+
+.budget-duration-row .budget-duration-option,
+.budget-duration-row .budget-duration-days {
+  flex: 0 1 auto;
 }
 
 .transactions-empty-filtered {
