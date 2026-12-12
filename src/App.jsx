@@ -7,7 +7,6 @@ import {
   Lightbulb,
   WalletCards
 } from 'lucide-react';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useFinanceApp, navItems } from './hooks/useFinanceApp';
 import { HomeScreen } from './features/dashboard/HomeScreen';
 import { TransactionsScreen } from './features/transactions/TransactionsScreen';
@@ -58,11 +57,7 @@ function App() {
     }
     return Boolean(supabaseConfiguration?.configured);
   });
-  const content = (
-    <MotionConfig reducedMotion="user">
-      <AppContent app={app} activateCloudRuntime={() => setCloudRuntimeActive(true)} />
-    </MotionConfig>
-  );
+  const content = <AppContent app={app} activateCloudRuntime={() => setCloudRuntimeActive(true)} />;
   const shouldLoadCloudRuntime = cloudRuntimeActive ||
     (!app.isLoading && app.preferences && !app.preferences.onboardingCompleted);
 
@@ -693,113 +688,105 @@ function AppContent({ app, activateCloudRuntime }) {
       </header>
 
       <main className="content">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={tab}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.14, ease: 'easeOut' }}
-          >
-            {tab === 'home' && (
-              <HomeScreen
-                preferences={preferences}
-                budgets={app.budgets}
-                budgetHistory={app.budgetHistory}
-                totalBudgetPaisa={app.totalBudgetPaisa}
+        <div>
+          {tab === 'home' && (
+            <HomeScreen
+              preferences={preferences}
+              budgets={app.budgets}
+              budgetHistory={app.budgetHistory}
+              totalBudgetPaisa={app.totalBudgetPaisa}
+              transactions={app.transactions}
+              weeklySpending={app.weeklySpending}
+              transactionHistory={app.transactionHistory}
+              categoryMap={app.categoryMap}
+              paymentMap={app.paymentMap}
+              onOpenAddExpense={app.openAddExpense}
+              onOpenBudget={() => setTab('budget')}
+              onOpenTransactions={() => setTab('transactions')}
+              onOpenTransaction={app.openTransactionDetail}
+            />
+          )}
+          {tab === 'transactions' && (
+            <TransactionsScreen
+              transactionHistory={app.transactionHistory}
+              categoryMap={app.categoryMap}
+              paymentMap={app.paymentMap}
+              dateFormat={preferences?.dateFormat}
+              onOpenAddExpense={app.openAddExpense}
+              onOpenBudget={app.openAddBudget}
+              onOpenTransaction={app.openTransactionDetail}
+            />
+          )}
+          {tab === 'analytics' && (
+            <Suspense fallback={<div className="loading-card" role="status">{t('Loading analytics…')}</div>}>
+              <AnalyticsScreen
                 transactions={app.transactions}
-                weeklySpending={app.weeklySpending}
-                transactionHistory={app.transactionHistory}
-                categoryMap={app.categoryMap}
-                paymentMap={app.paymentMap}
-                onOpenAddExpense={app.openAddExpense}
-                onOpenBudget={() => setTab('budget')}
-                onOpenTransactions={() => setTab('transactions')}
-                onOpenTransaction={app.openTransactionDetail}
-              />
-            )}
-            {tab === 'transactions' && (
-              <TransactionsScreen
-                transactionHistory={app.transactionHistory}
-                categoryMap={app.categoryMap}
-                paymentMap={app.paymentMap}
-                dateFormat={preferences?.dateFormat}
-                onOpenAddExpense={app.openAddExpense}
-                onOpenBudget={app.openAddBudget}
-                onOpenTransaction={app.openTransactionDetail}
-              />
-            )}
-            {tab === 'analytics' && (
-              <Suspense fallback={<div className="loading-card" role="status">{t('Loading analytics…')}</div>}>
-                <AnalyticsScreen
-                  transactions={app.transactions}
-                  budgetHistory={app.budgetHistory}
-                  budgets={app.budgets}
-                  totalBudgetPaisa={app.totalBudgetPaisa}
-                  monthlyBudget={app.displayedBudget}
-                  monthlyExpense={app.monthlyExpense}
-                  monthlyExpenseTrend={app.monthlyExpenseTrend}
-                  monthlyBudgetTrend={app.monthlyBudgetTrend}
-                  categoryTotals={app.categoryTotals}
-                  paymentMethodTotals={app.paymentMethodTotals}
-                  categoryMap={app.categoryMap}
-                  paymentMap={app.paymentMap}
-                  dateFormat={preferences?.dateFormat}
-                  currency={preferences?.currency || 'PKR'}
-                  onOpenTransaction={app.openTransactionDetail}
-                  budgetAnalysisRef={app.budgetAnalysisRef}
-                />
-              </Suspense>
-            )}
-            {tab === 'budget' && (
-              <BudgetScreen
                 budgetHistory={app.budgetHistory}
+                budgets={app.budgets}
+                totalBudgetPaisa={app.totalBudgetPaisa}
+                monthlyBudget={app.displayedBudget}
+                monthlyExpense={app.monthlyExpense}
+                monthlyExpenseTrend={app.monthlyExpenseTrend}
+                monthlyBudgetTrend={app.monthlyBudgetTrend}
+                categoryTotals={app.categoryTotals}
+                paymentMethodTotals={app.paymentMethodTotals}
                 categoryMap={app.categoryMap}
                 paymentMap={app.paymentMap}
                 dateFormat={preferences?.dateFormat}
-                onOpenAddBudget={app.openAddBudget}
+                currency={preferences?.currency || 'PKR'}
                 onOpenTransaction={app.openTransactionDetail}
+                budgetAnalysisRef={app.budgetAnalysisRef}
               />
-            )}
-            {tab === 'more' && (
-              <MoreScreen
-                preferences={preferences}
-                status={status}
-                onOpenCloudAccount={() => {
-                  activateCloudRuntime();
-                  setTab('cloud-account');
-                }}
-                onOpenAccount={() => app.openAccount()}
-                onOpenPaymentMethods={() => app.openPaymentMethods()}
-                onOpenBudgetTypes={() => app.openBudgetTypes()}
-                onOpenExport={() => {
-                  setStatus({ type: 'idle', message: '' });
-                  setTab('export-data');
-                }}
-                onOpenRestore={() => {
-                  app.setRestoreCandidate(null);
-                  setStatus({ type: 'idle', message: '' });
-                  setTab('restore-data');
-                }}
-                onOpenCloudSync={() => {
-                  activateCloudRuntime();
-                  setTab('cloud-sync');
-                }}
-                onOpenCurrency={() => setTab('currency')}
-                onOpenLanguage={() => setTab('language')}
-                onOpenAppearance={() => setTab('appearance')}
-                onOpenDateFormat={() => setTab('date-format')}
-                onOpenNotifications={() => setTab('notifications')}
-                onOpenPrivacySecurity={() => setTab('privacy-security')}
-                onOpenPreferences={() => setTab('date-format')}
-                onOpenHelp={() => setTab('help')}
-                onOpenAbout={() => {
-                  setTab('about');
-                }}
-              />
-            )}
-          </motion.div>
-        </AnimatePresence>
+            </Suspense>
+          )}
+          {tab === 'budget' && (
+            <BudgetScreen
+              budgetHistory={app.budgetHistory}
+              categoryMap={app.categoryMap}
+              paymentMap={app.paymentMap}
+              dateFormat={preferences?.dateFormat}
+              onOpenAddBudget={app.openAddBudget}
+              onOpenTransaction={app.openTransactionDetail}
+            />
+          )}
+          {tab === 'more' && (
+            <MoreScreen
+              preferences={preferences}
+              status={status}
+              onOpenCloudAccount={() => {
+                activateCloudRuntime();
+                setTab('cloud-account');
+              }}
+              onOpenAccount={() => app.openAccount()}
+              onOpenPaymentMethods={() => app.openPaymentMethods()}
+              onOpenBudgetTypes={() => app.openBudgetTypes()}
+              onOpenExport={() => {
+                setStatus({ type: 'idle', message: '' });
+                setTab('export-data');
+              }}
+              onOpenRestore={() => {
+                app.setRestoreCandidate(null);
+                setStatus({ type: 'idle', message: '' });
+                setTab('restore-data');
+              }}
+              onOpenCloudSync={() => {
+                activateCloudRuntime();
+                setTab('cloud-sync');
+              }}
+              onOpenCurrency={() => setTab('currency')}
+              onOpenLanguage={() => setTab('language')}
+              onOpenAppearance={() => setTab('appearance')}
+              onOpenDateFormat={() => setTab('date-format')}
+              onOpenNotifications={() => setTab('notifications')}
+              onOpenPrivacySecurity={() => setTab('privacy-security')}
+              onOpenPreferences={() => setTab('date-format')}
+              onOpenHelp={() => setTab('help')}
+              onOpenAbout={() => {
+                setTab('about');
+              }}
+            />
+          )}
+        </div>
       </main>
 
       <nav className="bottom-nav" aria-label={t('Main navigation')}>
